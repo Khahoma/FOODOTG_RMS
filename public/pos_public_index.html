@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FoodOTG POS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 font-sans h-screen flex flex-col">
+  <header class="bg-slate-800 text-white p-4 shadow flex justify-between items-center">
+    <div>
+      <h1 class="text-xl font-bold tracking-wide">foodotg.com/pos</h1>
+      <p id="pos-restaurant-badge" class="text-xs text-amber-300 font-semibold">Cafe FoodOTG</p>
+    </div>
+    <div class="flex gap-3 items-center">
+      <button onclick="openManageModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 text-xs rounded font-semibold transition">
+        Manage Menu & Taxes
+      </button>
+      <a href="/admin" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 text-xs rounded font-semibold transition">
+        Admin Panel
+      </a>
+      <span class="text-xs bg-green-500 text-white px-2 py-1 rounded font-semibold">LOCAL SYSTEM ONLINE</span>
+    </div>
+  </header>
+
+  <div class="flex flex-1 overflow-hidden">
+    <div class="flex-1 p-6 overflow-y-auto">
+      <div id="categories" class="flex gap-2 mb-6 flex-wrap">
+        <button class="cat-btn bg-slate-800 text-white px-4 py-2 rounded-lg font-medium text-sm" onclick="filterCategory('All', this)">All Items</button>
+        <button class="cat-btn bg-white text-gray-700 px-4 py-2 rounded-lg font-medium text-sm hover:bg-gray-200" onclick="filterCategory('Starters', this)">Starters</button>
+        <button class="cat-btn bg-white text-gray-700 px-4 py-2 rounded-lg font-medium text-sm hover:bg-gray-200" onclick="filterCategory('Mains', this)">Mains</button>
+        <button class="cat-btn bg-white text-gray-700 px-4 py-2 rounded-lg font-medium text-sm hover:bg-gray-200" onclick="filterCategory('Drinks', this)">Drinks</button>
+        <button class="cat-btn bg-white text-gray-700 px-4 py-2 rounded-lg font-medium text-sm hover:bg-gray-200" onclick="filterCategory('Desserts', this)">Desserts</button>
+      </div>
+      <div id="menu" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </div>
+
+    <div class="w-96 bg-white border-l shadow-lg flex flex-col justify-between">
+      <div class="p-4 border-b">
+        <h2 class="text-lg font-bold text-gray-800">Current Order</h2>
+      </div>
+
+      <div id="cart-items" class="flex-1 p-4 overflow-y-auto space-y-3">
+        <p class="text-gray-400 text-center mt-10 text-sm">No items added to cart</p>
+      </div>
+
+      <div class="p-4 bg-gray-50 border-t space-y-2">
+        <div class="space-y-1.5 pb-2 border-b">
+          <input type="text" id="customer-name" placeholder="Customer Name (optional)" class="w-full border rounded p-2 text-xs bg-white">
+          <input type="text" id="customer-phone" placeholder="Customer Phone (optional)" class="w-full border rounded p-2 text-xs bg-white">
+        </div>
+        <div class="flex justify-between text-sm text-gray-600">
+          <span>Subtotal</span>
+          <span id="subtotal">₹0.00</span>
+        </div>
+        <div class="flex justify-between text-sm text-gray-600">
+          <span>Calculated Tax</span>
+          <span id="tax">₹0.00</span>
+        </div>
+        <div class="flex justify-between text-lg font-bold text-gray-900 pt-2 border-t">
+          <span>Total</span>
+          <span id="total">₹0.00</span>
+        </div>
+
+        <button id="checkout-btn" onclick="openCheckout()" disabled class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg mt-4 disabled:opacity-50 transition">
+          Pay & Checkout
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage Menu Modal -->
+  <div id="manage-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-lg max-w-lg w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="text-lg font-bold">Manage Menu Items</h3>
+        <button type="button" onclick="resetItemForm()" class="text-xs text-blue-600 font-semibold hover:underline">Clear Form</button>
+      </div>
+
+      <form id="item-form" onsubmit="saveItem(event)" class="grid grid-cols-2 gap-3 bg-gray-50 p-3 rounded">
+        <input type="hidden" id="edit-id" value="">
+        <input type="text" id="item-name" placeholder="Item Name" required class="border p-2 text-sm rounded col-span-2 bg-white">
+
+        <select id="item-category" class="border p-2 text-sm rounded bg-white">
+          <option value="Starters">Starters</option>
+          <option value="Mains">Mains</option>
+          <option value="Drinks">Drinks</option>
+          <option value="Desserts">Desserts</option>
+        </select>
+
+        <select id="item-diet" class="border p-2 text-sm rounded bg-white">
+          <option value="Veg">Veg</option>
+          <option value="NonVeg">Non-Veg</option>
+          <option value="Sathvik">Sathvik</option>
+        </select>
+
+        <input type="number" step="0.01" id="item-price" placeholder="Price (₹)" required class="border p-2 text-sm rounded col-span-2 bg-white">
+        <input type="number" step="0.1" id="item-tax" placeholder="Tax Rate (%)" value="5" required class="border p-2 text-sm rounded col-span-2 bg-white">
+        <input type="text" id="item-image" placeholder="Image URL or /pos/uploads/..." class="border p-2 text-sm rounded col-span-2 bg-white">
+
+        <button type="submit" class="bg-green-600 text-white py-2 rounded text-sm font-semibold col-span-2 hover:bg-green-700">Save Item</button>
+      </form>
+
+      <div class="border-t pt-3">
+        <h4 class="font-bold text-sm mb-2">Existing Menu Items</h4>
+        <div id="manage-list" class="space-y-2 max-h-48 overflow-y-auto"></div>
+      </div>
+
+      <div class="text-right border-t pt-2">
+        <button type="button" onclick="closeManageModal()" class="bg-gray-500 text-white px-4 py-2 rounded text-sm font-semibold">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div id="checkout-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-lg max-w-sm w-full p-6 shadow-xl space-y-4">
+      <h3 class="text-lg font-bold text-center border-b pb-2">Complete Checkout</h3>
+      <div class="space-y-2">
+        <label class="block text-sm font-medium text-gray-700">Select Payment Method</label>
+        <select id="payment-method" class="w-full border rounded p-2 text-sm bg-white">
+          <option value="UPI">UPI / QR Code</option>
+          <option value="Cash">Cash</option>
+          <option value="Card">Card</option>
+        </select>
+      </div>
+      <div class="text-center py-2 bg-gray-50 rounded">
+        <span class="text-xs text-gray-500 uppercase">Amount Due</span>
+        <div id="modal-total" class="text-2xl font-bold text-green-600">₹0.00</div>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeCheckout()" class="flex-1 bg-gray-200 hover:bg-gray-300 py-2 rounded text-sm font-semibold">Cancel</button>
+        <button type="button" onclick="processOrder()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 rounded text-sm font-semibold">Confirm Payment</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

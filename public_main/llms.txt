@@ -1,0 +1,5 @@
+## Pages
+- [- Our Store](/product/:id): No description available
+- [FOOD OTG - Delicacy Delivered](/): Fresh Flavors, Straight from Our Kitchen to You. Order delicious meals online from FOOD OTG cloud kitchen.
+- [Order Success - Thank You!](/success): Your order has been successfully placed. Thank you for shopping with us!
+- [Our Store - Browse Products](/store): Browse our collection of amazing products with exclusive deals and fast shipping.
