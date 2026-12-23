@@ -1,0 +1,710 @@
+let menuData = [];
+let cart = [];
+let currentImageUrl = '';
+let currentLogoUrl = '';
+let restaurantName = 'FoodOTG';
+let restaurantOnline = true;
+
+let currentOperator = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+  const savedOp = localStorage.getItem('foodotg_operator');
+  if (savedOp) {
+    currentOperator = JSON.parse(savedOp);
+    document.getElementById('billed-by').value = `${currentOperator.name} (${currentOperator.email})`;
+    document.getElementById('billed-by').readOnly = true;
+  } else {
+    document.getElementById('operator-auth-modal').classList.remove('hidden');
+    loadRestaurantsList();
+  }
+  checkAuthAndLoad();
+});
+
+async function loadRestaurantsList() {
+  try {
+    const res = await fetch('/api/restaurants');
+    const data = await res.json();
+    const select = document.getElementById('op-restaurant');
+    if (!select) return;
+    select.innerHTML = '<option value="" disabled selected>Choose a restaurant...</option>';
+    if (data.restaurants && data.restaurants.length > 0) {
+      data.restaurants.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.id;
+        opt.textContent = `${r.restaurant_name} (${r.is_online ? 'ONLINE' : 'OFFLINE'})`;
+        if (!r.is_online) opt.disabled = true;
+        select.appendChild(opt);
+      });
+    }
+  } catch (e) {
+    console.error('Failed to load restaurants', e);
+  }
+}
+
+function switchAuthTab(tab) {
+  const loginTab = document.getElementById('auth-tab-login');
+  const regTab = document.getElementById('auth-tab-register');
+  const loginForm = document.getElementById('auth-form-login');
+  const regForm = document.getElementById('auth-form-register');
+
+  if (tab === 'login') {
+    loginTab.className = "flex-1 pb-2 font-bold text-xs uppercase border-b-2 border-[#800000] text-[#800000]";
+    regTab.className = "flex-1 pb-2 font-bold text-xs uppercase text-gray-400";
+    loginForm.classList.remove('hidden');
+    regForm.classList.add('hidden');
+  } else {
+    regTab.className = "flex-1 pb-2 font-bold text-xs uppercase border-b-2 border-[#800000] text-[#800000]";
+    loginTab.className = "flex-1 pb-2 font-bold text-xs uppercase text-gray-400";
+    regForm.classList.remove('hidden');
+    loginForm.classList.add('hidden');
+  }
+}
+
+async function submitOperatorLogin(e) {
+  e.preventDefault();
+  const restaurantId = document.getElementById('op-restaurant').value;
+  const email = document.getElementById('op-login-email').value.trim();
+  const phone = document.getElementById('op-login-phone').value.trim();
+
+  try {
+    const res = await fetch('/pos/api/operator-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ restaurantId, email, phone })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      currentOperator = data.user;
+      localStorage.setItem('foodotg_operator', JSON.stringify(currentOperator));
+      document.getElementById('billed-by').value = `${currentOperator.name} (${currentOperator.email})`;
+      document.getElementById('billed-by').readOnly = true;
+      document.getElementById('operator-auth-modal').classList.add('hidden');
+      alert(`Welcome back, ${currentOperator.name}!`);
+    } else {
+      alert(data.error || 'Login failed or pending admin approval.');
+    }
+  } catch (err) {
+    alert('Network error during operator login.');
+  }
+}
+
+async function submitOperatorRegister(e) {
+  e.preventDefault();
+  const restaurantId = document.getElementById('op-restaurant').value;
+  const name = document.getElementById('op-reg-name').value.trim();
+  const phone = document.getElementById('op-reg-phone').value.trim();
+  const email = document.getElementById('op-reg-email').value.trim();
+
+  try {
+    const res = await fetch('/pos/api/register-operator', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ restaurantId, name, phone, email })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      alert(data.message || 'Registration successful! Please wait for Admin Email OTP approval.');
+      switchAuthTab('login');
+    } else {
+      alert(data.error || 'Registration failed.');
+    }
+  } catch (err) {
+    alert('Network error during registration.');
+  }
+}
+
+function checkAuthAndLoad() {
+  fetch('/pos/api/menu')
+    .then(res => {
+      if (!res.ok) {
+        console.error('Failed to load menu:', res.status);
+        document.getElementById('menu').innerHTML = '<p class="text-red-500 text-center p-4">Failed to load menu. Please try again later.</p>';
+        return null;
+      }
+      return res.json();
+    })
+    .then(data => {
+      if (!data) return;
+      menuData = data.menu || [];
+      restaurantName = data.restaurant || restaurantName;
+      document.getElementById('restaurant-name').textContent = restaurantName;
+
+      if (data.logo_url) {
+        currentLogoUrl = data.logo_url;
+        updateLogoPreview(data.logo_url);
+        updateHeaderLogo(data.logo_url);
+      }
+
+      if (data.is_online !== undefined) {
+        restaurantOnline = data.is_online;
+        updateOnlineToggle(restaurantOnline);
+      }
+
+      renderMenu(menuData);
+    });
+}
+
+function updateOnlineToggle(isOnline) {
+  const toggle = document.getElementById('online-toggle');
+  const statusText = document.getElementById('online-status-text');
+  if (toggle) toggle.checked = isOnline;
+  if (statusText) {
+    statusText.textContent = isOnline ? 'ON' : 'OFF';
+    statusText.className = isOnline ? 'text-[10px] font-bold uppercase text-[#F3E5AB]' : 'text-[10px] font-bold uppercase text-red-400';
+  }
+}
+
+async function toggleRestaurantStatus(isOnline) {
+  document.getElementById('online-toggle').disabled = true;
+  updateOnlineToggle(isOnline);
+
+  try {
+    const res = await fetch('/pos/api/restaurant/status', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_online: isOnline })
+    });
+    const data = await res.json();
+
+    if (!data.success) {
+      alert('Failed to update restaurant status');
+      document.getElementById('online-toggle').disabled = false;
+      updateOnlineToggle(!isOnline);
+    }
+  } catch (e) {
+    console.error('Error updating status:', e);
+    alert('Network error updating status');
+    document.getElementById('online-toggle').disabled = false;
+    updateOnlineToggle(!isOnline);
+  }
+}
+
+function getDietBadge(dietType) {
+  if (dietType === 'NonVeg') {
+    return '<span class="inline-flex items-center border border-red-600 bg-red-50 text-red-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1"><span class="w-2 h-2 rounded-full bg-red-600"></span> Non-Veg</span>';
+  } else if (dietType === 'Sathvik') {
+    return '<span class="inline-flex items-center border border-amber-500 bg-amber-50 text-amber-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Sathvik</span>';
+  }
+  return '<span class="inline-flex items-center border border-green-600 bg-green-50 text-green-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1"><span class="w-2 h-2 rounded-full bg-green-600"></span> Veg</span>';
+}
+
+function renderMenu(items) {
+  const menuContainer = document.getElementById('menu');
+  menuContainer.innerHTML = '';
+
+  items.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col justify-between group transform hover:-translate-y-1';
+
+    const imageUrl = item.image_url || 'https://via.placeholder.com/300x160?text=FoodOTG';
+    const taxRate = item.tax_rate || 5;
+
+    card.innerHTML = `
+      <div>
+        <div class="h-44 w-full overflow-hidden bg-gray-50 relative">
+          <img src="${imageUrl}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-110 transition duration-500">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+          <span class="absolute top-3 right-3 text-[9px] bg-[#800000] text-[#D4AF37] font-black px-2 py-1 rounded shadow-lg uppercase tracking-tighter border border-[#D4AF37]/30">
+            GST ${taxRate}%
+          </span>
+        </div>
+        <div class="p-4">
+          <div class="flex justify-between items-start gap-2 mb-2">
+            <h3 class="font-black text-gray-800 text-lg leading-tight uppercase tracking-tighter">${item.name}</h3>
+            ${getDietBadge(item.diet_type)}
+          </div>
+          <p class="text-[10px] text-[#800000] font-bold uppercase tracking-widest opacity-60">${item.category}</p>
+        </div>
+      </div>
+      <div class="p-4 pt-0 flex justify-between items-center mt-2">
+        <span class="text-[#800000] font-black text-xl tracking-tighter">₹${item.price.toFixed(2)}</span>
+        <button onclick="addToCart(${item.id})" class="bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] text-[10px] font-black px-4 py-2 rounded-lg transition shadow-md uppercase tracking-widest">
+          + Add Item
+        </button>
+      </div>
+    `;
+    menuContainer.appendChild(card);
+  });
+}
+
+function filterCategory(category) {
+  if (category === 'All') {
+    renderMenu(menuData);
+  } else {
+    renderMenu(menuData.filter(i => i.category === category));
+  }
+}
+
+function addToCart(itemId) {
+  const item = menuData.find(i => i.id === itemId);
+  const existing = cart.find(c => c.id === itemId);
+
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    cart.push({ ...item, qty: 1 });
+  }
+
+  updateCartUI();
+}
+
+function updateQuantity(itemId, change) {
+  const existing = cart.find(c => c.id === itemId);
+  if (existing) {
+    existing.qty += change;
+    if (existing.qty <= 0) {
+      cart = cart.filter(c => c.id !== itemId);
+    }
+  }
+  updateCartUI();
+}
+
+function updateCartUI() {
+  const cartContainer = document.getElementById('cart-items');
+  cartContainer.innerHTML = '';
+
+  if (cart.length === 0) {
+    cartContainer.innerHTML = `
+      <div class="flex flex-col items-center justify-center h-full opacity-30 grayscale">
+        <div class="w-20 h-20 border-4 border-dashed border-gray-300 rounded-full flex items-center justify-center text-4xl">🛒</div>
+        <p class="text-gray-500 text-center mt-4 font-bold uppercase text-xs tracking-widest">Your cart is empty</p>
+      </div>
+    `;
+    document.getElementById('checkout-btn').disabled = true;
+    const orderCountEl = document.getElementById('order-count');
+    if (orderCountEl) orderCountEl.innerText = '0 ITEMS';
+    updateTotals(0, 0);
+    updateMobileCartUI();
+    return;
+  }
+
+  document.getElementById('checkout-btn').disabled = false;
+  const orderCountEl = document.getElementById('order-count');
+  if (orderCountEl) orderCountEl.innerText = `${cart.reduce((a, b) => a + b.qty, 0)} ITEMS`;
+
+  let subtotal = 0;
+  let totalTax = 0;
+
+  cart.forEach(item => {
+    const itemTaxRate = item.tax_rate || 5;
+    const itemSubtotal = item.price * item.qty;
+    const itemTax = itemSubtotal * (itemTaxRate / 100);
+
+    subtotal += itemSubtotal;
+    totalTax += itemTax;
+
+    const row = document.createElement('div');
+    row.className = 'flex items-center justify-between bg-white p-4 rounded-xl border-2 border-gray-50 text-sm shadow-sm hover:border-[#F3E5AB] transition';
+    row.innerHTML = `
+      <div class="flex-1">
+        <div class="font-black text-gray-800 uppercase tracking-tighter">${item.name}</div>
+        <div class="text-[10px] text-gray-400 font-bold uppercase tracking-tight">₹${item.price.toFixed(2)} | GST ${itemTaxRate}%</div>
+      </div>
+      <div class="flex items-center gap-3 bg-gray-50 p-1 rounded-lg">
+        <button onclick="updateQuantity(${item.id}, -1)" class="w-7 h-7 bg-white shadow-sm border rounded-lg text-xs font-black text-[#800000] hover:bg-[#800000] hover:text-white transition">-</button>
+        <span class="font-black text-[#800000] text-sm w-4 text-center">${item.qty}</span>
+        <button onclick="updateQuantity(${item.id}, 1)" class="w-7 h-7 bg-white shadow-sm border rounded-lg text-xs font-black text-[#800000] hover:bg-[#800000] hover:text-[#D4AF37] transition">+</button>
+      </div>
+    `;
+    cartContainer.appendChild(row);
+  });
+
+  updateTotals(subtotal, totalTax);
+  updateMobileCartUI();
+}
+
+function updateTotals(subtotal, tax) {
+  const total = subtotal + tax;
+  document.getElementById('subtotal').innerText = `₹${subtotal.toFixed(2)}`;
+  document.getElementById('tax').innerText = `₹${tax.toFixed(2)}`;
+  document.getElementById('total').innerText = `₹${total.toFixed(2)}`;
+}
+
+function openManageModal() {
+  document.getElementById('manage-modal').classList.remove('hidden');
+  renderManageList();
+}
+
+function closeManageModal() {
+  document.getElementById('manage-modal').classList.add('hidden');
+  clearForm();
+}
+
+function renderManageList() {
+  const listContainer = document.getElementById('manage-list');
+  listContainer.innerHTML = '';
+
+  menuData.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'flex justify-between items-center bg-gray-50 p-2 rounded text-xs border';
+    row.innerHTML = `
+      <div>
+        <strong>${item.name}</strong> (${item.diet_type}) - ₹${item.price.toFixed(2)}
+      </div>
+      <button onclick='editItem(${JSON.stringify(item)})' class="bg-yellow-500 text-white px-2 py-1 rounded">Edit</button>
+    `;
+    listContainer.appendChild(row);
+  });
+}
+
+function editItem(item) {
+  document.getElementById('edit-id').value = item.id;
+  document.getElementById('item-name').value = item.name;
+  document.getElementById('item-category').value = item.category;
+  document.getElementById('item-diet').value = item.diet_type || 'Veg';
+  document.getElementById('item-price').value = item.price;
+  document.getElementById('item-tax').value = item.tax_rate || 5;
+  document.getElementById('item-image').value = item.image_url || '';
+}
+
+function clearForm() {
+  document.getElementById('edit-id').value = '';
+  document.getElementById('item-form').reset();
+  document.getElementById('item-diet').value = 'Veg';
+}
+
+function saveItem(e) {
+  e.preventDefault();
+  const id = document.getElementById('edit-id').value;
+  const name = document.getElementById('item-name').value;
+  const category = document.getElementById('item-category').value;
+  const diet_type = document.getElementById('item-diet').value;
+  const price = document.getElementById('item-price').value;
+  const tax_rate = document.getElementById('item-tax').value;
+  const image_url = document.getElementById('item-image').value;
+
+  const payload = { name, category, diet_type, price, tax_rate: parseFloat(tax_rate) || 5, image_url };
+
+  const url = id ? `/pos/api/menu/${id}` : '/pos/api/menu';
+  const method = id ? 'PUT' : 'POST';
+
+  fetch(url, {
+    method: method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+  .then(res => res.json())
+  .then(() => {
+    checkAuthAndLoad();
+    clearForm();
+    closeManageModal();
+  });
+}
+
+function openCheckout() {
+  const total = document.getElementById('total').innerText;
+  document.getElementById('modal-total').innerText = total;
+  document.getElementById('checkout-modal').classList.remove('hidden');
+}
+
+function closeCheckout() {
+  document.getElementById('checkout-modal').classList.add('hidden');
+}
+
+let pendingImageFile = null;
+
+function openImageUploader() {
+  document.getElementById('image-upload-modal').classList.remove('hidden');
+}
+
+function closeImageUploader() {
+  document.getElementById('image-upload-modal').classList.add('hidden');
+  document.getElementById('image-upload-form').reset();
+  pendingImageFile = null;
+}
+
+function openCropper(file) {
+  pendingImageFile = file;
+  const url = URL.createObjectURL(file);
+  const preview = document.getElementById('cropper-preview');
+  preview.src = url;
+  preview.onload = () => {
+    URL.revokeObjectURL(url);
+  };
+  document.getElementById('cropper-modal').classList.remove('hidden');
+}
+
+function confirmCroppedImage() {
+  if (!pendingImageFile) return;
+
+  document.getElementById('cropper-modal').classList.add('hidden');
+
+  const formData = new FormData();
+  formData.append('image', pendingImageFile);
+
+  fetch('/pos/api/upload', {
+    method: 'POST',
+    body: formData
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.success) {
+      currentImageUrl = data.imageUrl;
+      document.getElementById('item-image').value = currentImageUrl;
+      closeImageUploader();
+    } else {
+      alert(data.error || 'Upload failed');
+    }
+  });
+}
+
+function cancelCrop() {
+  document.getElementById('cropper-modal').classList.add('hidden');
+  pendingImageFile = null;
+}
+
+function openLogoManager() {
+  document.getElementById('logo-manager-modal').classList.remove('hidden');
+  updateLogoPreview(currentLogoUrl);
+
+  if (currentLogoUrl) {
+    const img = document.createElement('img');
+    img.src = currentLogoUrl;
+    img.className = 'w-16 h-16 rounded-full object-cover';
+    document.getElementById('current-logo-preview').innerHTML = '';
+    document.getElementById('current-logo-preview').appendChild(img);
+  }
+}
+
+function closeLogoManager() {
+  document.getElementById('logo-manager-modal').classList.add('hidden');
+}
+
+function updateLogoPreview(url) {
+  const preview = document.getElementById('current-logo-preview');
+  preview.innerHTML = '';
+  if (url) {
+    const img = document.createElement('img');
+    img.src = url;
+    img.className = 'w-12 h-12 rounded-full object-cover';
+    preview.appendChild(img);
+  } else {
+    preview.className = 'w-12 h-12 rounded-full bg-gray-700 flex items-center justify-center';
+    preview.innerHTML = '<span class="text-gray-400 text-2xl">R</span>';
+  }
+}
+
+function updateHeaderLogo(url) {
+  const logoEl = document.getElementById('restaurant-logo');
+  logoEl.innerHTML = '';
+  if (url) {
+    const img = document.createElement('img');
+    img.src = url;
+    img.className = 'w-full h-full object-cover';
+    logoEl.appendChild(img);
+  } else {
+    logoEl.className = 'w-12 h-12 rounded-full bg-gray-600 flex items-center justify-center';
+    logoEl.innerHTML = '<span class="text-white text-xl font-bold">R</span>';
+  }
+}
+
+document.getElementById('image-file').addEventListener('change', function(e) {
+  if (this.files.length === 0) return;
+  openCropper(this.files[0]);
+});
+
+document.getElementById('image-upload-form').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const fileInput = document.getElementById('image-file');
+  if (fileInput.files.length === 0) return;
+
+  openCropper(fileInput.files[0]);
+});
+
+document.getElementById('logo-upload-input').addEventListener('change', function(e) {
+  if (this.files.length === 0) return;
+
+  if (this.files[0].size > 1024 * 1024 * 5) {
+    alert('File size must be less than 5MB');
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append('image', this.files[0]);
+
+  fetch('/pos/api/upload', {
+    method: 'POST',
+    body: formData
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.success) {
+      const url = data.imageUrl;
+      fetch('/pos/api/restaurant/logo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ logo_url: url })
+      })
+      .then(res => res.json())
+      .then(resp => {
+        if (resp.success) {
+          currentLogoUrl = url;
+          updateLogoPreview(url);
+          updateHeaderLogo(url);
+          closeLogoManager();
+          alert('Restaurant logo updated successfully!');
+        }
+      });
+    }
+  });
+});
+
+function processOrder() {
+  const totalStr = document.getElementById('modal-total').innerText.replace('₹', '');
+  const total = parseFloat(totalStr);
+  const paymentMethod = document.getElementById('payment-method').value;
+
+  const customerName = document.getElementById('cust-name').value;
+  const customerPhone = document.getElementById('cust-phone').value;
+  const customerEmail = document.getElementById('cust-email').value;
+  const billedBy = document.getElementById('billed-by').value;
+
+  if (!customerName || !customerPhone || !customerEmail || !billedBy) {
+    alert('Please fill in all customer details.');
+    return;
+  }
+
+  fetch('/pos/api/orders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ customerName, customerPhone, customerEmail, billedBy, total, paymentMethod })
+  })
+  .then(res => res.json())
+  .then(data => {
+    const orderId = data.orderId;
+    // Submit transactions for each cart item
+    const transactionPromises = cart.map(item =>
+      fetch('/pos/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId,
+          itemId: item.id,
+          quantity: item.qty,
+          price: item.price
+        })
+      }).then(res => res.json())
+    );
+
+    return Promise.all(transactionPromises).then(() => orderId);
+  })
+  .then(orderId => {
+    alert(`Order #${orderId} successfully completed!`);
+    cart = [];
+    updateCartUI();
+    closeCheckout();
+    closeMobileCart();
+  });
+}
+
+function setPayment(method) {
+  document.getElementById('payment-method').value = method;
+}
+
+function toggleMobileCart() {
+  const overlay = document.getElementById('mobile-cart-overlay');
+  if (overlay) {
+    overlay.classList.remove('hidden');
+  }
+}
+
+function closeMobileCart() {
+  const overlay = document.getElementById('mobile-cart-overlay');
+  if (overlay) {
+    overlay.classList.add('hidden');
+  }
+}
+
+function openMobileCheckout() {
+  const total = document.getElementById('mobile-total').innerText.replace('₹', '');
+  document.getElementById('modal-total').innerText = '₹' + total;
+  document.getElementById('checkout-modal').classList.remove('hidden');
+  closeMobileCart();
+}
+
+function mobileToggleStatus(status) {
+  if (status === 'online') {
+    document.getElementById('mobile-online-toggle').checked = true;
+    document.getElementById('mobile-online-status').textContent = 'ONLINE';
+    document.getElementById('mobile-online-status').className = 'text-xs font-black uppercase text-[#F3E5AB]';
+  } else {
+    document.getElementById('mobile-online-toggle').checked = false;
+    document.getElementById('mobile-online-status').textContent = 'OFFLINE';
+    document.getElementById('mobile-online-status').className = 'text-xs font-black uppercase text-red-400';
+  }
+}
+
+function mobileToggleRestaurantStatus() {
+  const toggle = document.getElementById('mobile-online-toggle');
+  const newStatus = !toggle.checked;
+  toggleRestaurantStatus(newStatus);
+  mobileToggleStatus(newStatus);
+}
+
+async function mobileLogout() {
+  try {
+    const res = await fetch('/pos/api/logout', { method: 'POST' });
+    localStorage.removeItem('token');
+    window.location.href = '/';
+  } catch (e) {
+    localStorage.removeItem('token');
+    window.location.href = '/';
+  }
+}
+
+function updateMobileCartUI() {
+  const cartItemsContainer = document.getElementById('cart-items-mobile');
+  if (!cartItemsContainer) return;
+
+  if (cart.length === 0) {
+    cartItemsContainer.innerHTML = `
+      <div class="flex flex-col items-center justify-center h-full opacity-30 grayscale">
+        <div class="w-16 h-16 border-4 border-dashed border-gray-300 rounded-full flex items-center justify-center text-3xl">🛒</div>
+        <p class="text-gray-500 text-center mt-4 font-bold uppercase text-xs tracking-widest">Your cart is empty</p>
+      </div>
+    `;
+    document.getElementById('mobile-checkout-btn').disabled = true;
+    updateMobileTotals(0, 0);
+    return;
+  }
+
+  document.getElementById('mobile-checkout-btn').disabled = false;
+
+  let subtotal = 0;
+  let totalTax = 0;
+
+  cartItemsContainer.innerHTML = '';
+
+  cart.forEach(item => {
+    const itemTaxRate = item.tax_rate || 5;
+    const itemSubtotal = item.price * item.qty;
+    const itemTax = itemSubtotal * (itemTaxRate / 100);
+
+    subtotal += itemSubtotal;
+    totalTax += itemTax;
+
+    const row = document.createElement('div');
+    row.className = 'flex items-center justify-between bg-white p-3 rounded-xl border-2 border-gray-50 text-sm shadow-sm';
+    row.innerHTML = `
+      <div class="flex-1">
+        <div class="font-black text-gray-800 uppercase tracking-tighter text-xs">${item.name}</div>
+        <div class="text-[10px] text-gray-400 font-bold uppercase tracking-tight">₹${item.price.toFixed(2)}</div>
+      </div>
+      <div class="flex items-center gap-2 bg-gray-50 p-1 rounded-lg">
+        <button onclick="updateQuantity(${item.id}, -1)" class="w-6 h-6 bg-white shadow-sm border rounded text-xs font-black text-[#800000] hover:bg-[#800000] hover:text-white transition">-</button>
+        <span class="font-black text-xs text-[#800000] w-3 text-center">${item.qty}</span>
+        <button onclick="updateQuantity(${item.id}, 1)" class="w-6 h-6 bg-white shadow-sm border rounded text-xs font-black text-[#800000] hover:bg-[#800000] hover:text-[#D4AF37] transition">+</button>
+      </div>
+    `;
+    cartItemsContainer.appendChild(row);
+  });
+
+  updateMobileTotals(subtotal, totalTax);
+}
+
+function updateMobileTotals(subtotal, tax) {
+  const total = subtotal + tax;
+  document.getElementById('mobile-subtotal').innerText = '₹' + subtotal.toFixed(2);
+  document.getElementById('mobile-tax').innerText = '₹' + tax.toFixed(2);
+  document.getElementById('mobile-total').innerText = '₹' + total.toFixed(2);
+}

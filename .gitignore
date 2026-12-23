@@ -1,0 +1,7 @@
+.aider*
+node_modules/
+.env
+*.db
+*-wal
+*-shm
+public/uploads/

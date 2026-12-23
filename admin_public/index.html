@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FoodOTG Master Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN for Graph Analysis -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 font-sans h-screen flex flex-col overflow-hidden">
+
+  <!-- Admin Login Overlay -->
+  <div id="admin-login-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="text-center space-y-1">
+        <h2 class="font-black text-amber-800 text-lg">FOOD OTG ADMIN</h2>
+        <p class="text-xs text-gray-500 font-semibold uppercase">Global Platform Control</p>
+      </div>
+      <form onsubmit="submitAdminLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Admin Username</label>
+          <input type="text" id="admin-user" required placeholder="admin" class="w-full border rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Admin Password</label>
+          <input type="password" id="admin-pass" required placeholder="Admin#0506" class="w-full border rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-lg text-xs transition">
+          Master Login
+        </button>
+      </form>
+      <div class="text-center">
+        <span class="text-[10px] text-gray-400">Default: admin / Admin#0506</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white p-4 shadow flex justify-between items-center">
+    <div class="flex items-center gap-2">
+      <h1 class="text-lg font-bold tracking-wide">FoodOTG // Master Administration Dashboard</h1>
+    </div>
+    <div class="flex gap-2 items-center">
+      <a href="/pos" target="_blank" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 text-xs rounded font-semibold transition">
+        Open POS Portal
+      </a>
+      <button onclick="adminLogout()" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 text-xs rounded font-semibold transition">
+        Logout
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden p-4 gap-4">
+
+    <!-- Restaurant Management Section -->
+    <div class="w-full lg:w-1/3 bg-white rounded-xl shadow p-4 flex flex-col gap-4 overflow-y-auto">
+      <div class="border-b pb-2 flex justify-between items-center">
+        <h2 class="font-bold text-sm text-gray-800">Manage Restaurants</h2>
+        <span id="rest-count" class="text-xs bg-slate-100 px-2 py-0.5 rounded font-bold">0</span>
+      </div>
+
+      <!-- Add Restaurant Form -->
+      <form onsubmit="addRestaurant(event)" class="bg-gray-50 p-3 rounded-lg border space-y-2">
+        <h3 class="text-xs font-bold text-gray-700 uppercase">Add New Restaurant</h3>
+        <input type="text" id="new-rest-name" placeholder="Restaurant Name" required class="w-full border p-2 text-xs rounded">
+        <input type="text" id="new-rest-user" placeholder="POS Login Username" required class="w-full border p-2 text-xs rounded">
+        <input type="password" id="new-rest-pass" placeholder="POS Login Password" required class="w-full border p-2 text-xs rounded">
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded text-xs font-semibold">
+          Create Restaurant
+        </button>
+      </form>
+
+      <!-- Restaurants List -->
+      <div class="flex-1 overflow-y-auto space-y-2" id="restaurants-list">
+        <p class="text-xs text-gray-400 text-center py-4">Loading restaurants...</p>
+      </div>
+    </div>
+
+    <!-- POS Item Management & Sales Analysis Section for Selected Restaurant -->
+    <div class="flex-1 bg-white rounded-xl shadow p-4 flex flex-col gap-4 overflow-y-auto">
+      <div class="border-b pb-2 flex justify-between items-center">
+        <div>
+          <h2 class="font-bold text-sm text-gray-800">Restaurant Master Control & Analytics</h2>
+          <p id="selected-rest-label" class="text-xs text-amber-600 font-bold">Select a restaurant from the left panel to control its database</p>
+        </div>
+      </div>
+
+      <!-- Sub-Tabs for Selected Restaurant Control -->
+      <div id="admin-control-tabs" class="flex gap-2 border-b pb-2 opacity-50 pointer-events-none">
+        <button onclick="switchAdminTab('menu')" id="tab-menu" class="px-3 py-1 text-xs font-bold rounded bg-amber-600 text-white">Menu & Database</button>
+        <button onclick="switchAdminTab('operators')" id="tab-operators" class="px-3 py-1 text-xs font-bold rounded bg-gray-200 text-gray-700">POS Operators (OTP Auth)</button>
+        <button onclick="switchAdminTab('sales')" id="tab-sales" class="px-3 py-1 text-xs font-bold rounded bg-gray-200 text-gray-700">Sales Analysis & Orders</button>
+        <button onclick="switchAdminTab('settings')" id="tab-settings" class="px-3 py-1 text-xs font-bold rounded bg-gray-200 text-gray-700">Credentials & Details</button>
+      </div>
+
+      <!-- TAB 1: MENU & DATABASE MANAGEMENT -->
+      <div id="section-menu" class="flex-1 flex flex-col gap-4 overflow-y-auto">
+        <form id="admin-item-form" onsubmit="addRestaurantItem(event)" class="bg-gray-50 p-3 rounded-lg border grid grid-cols-2 gap-2 opacity-50 pointer-events-none">
+          <input type="text" id="adm-item-name" placeholder="Item Name" required class="border p-2 text-xs rounded col-span-2">
+          <select id="adm-item-cat" class="border p-2 text-xs rounded bg-white">
+            <option value="Starters">Starters</option>
+            <option value="Mains">Mains</option>
+            <option value="Drinks">Drinks</option>
+            <option value="Desserts">Desserts</option>
+          </select>
+          <select id="adm-item-diet" class="border p-2 text-xs rounded bg-white">
+            <option value="Veg">Veg</option>
+            <option value="NonVeg">Non-Veg</option>
+            <option value="Sathvik">Sathvik</option>
+          </select>
+          <input type="number" step="0.01" id="adm-item-price" placeholder="Price (₹)" required class="border p-2 text-xs rounded">
+          <input type="number" step="0.1" id="adm-item-tax" placeholder="Tax %" value="5" required class="border p-2 text-xs rounded">
+          <button type="submit" class="col-span-2 bg-green-600 hover:bg-green-700 text-white py-2 rounded text-xs font-semibold">
+            Add Item to Selected Restaurant POS
+          </button>
+        </form>
+
+        <div class="flex-1 overflow-y-auto space-y-2 border rounded p-2 bg-gray-50" id="admin-menu-list">
+          <p class="text-xs text-gray-400 text-center py-10">No restaurant selected.</p>
+        </div>
+      </div>
+
+      <!-- TAB 2: SALES ANALYSIS & ORDERS -->
+      <div id="section-sales" class="flex-1 flex flex-col gap-4 overflow-y-auto hidden">
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-blue-50 border border-blue-200 p-3 rounded-lg text-center">
+            <p class="text-[10px] text-blue-600 font-bold uppercase">Total Revenue</p>
+            <h3 id="sales-total-revenue" class="text-lg font-black text-blue-900">₹0.00</h3>
+          </div>
+          <div class="bg-green-50 border border-green-200 p-3 rounded-lg text-center">
+            <p class="text-[10px] text-green-600 font-bold uppercase">Total Orders</p>
+            <h3 id="sales-total-orders" class="text-lg font-black text-green-900">0</h3>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 p-3 rounded-lg text-center">
+            <p class="text-[10px] text-amber-600 font-bold uppercase">Avg Order Value</p>
+            <h3 id="sales-avg-order" class="text-lg font-black text-amber-900">₹0.00</h3>
+          </div>
+        </div>
+
+        <!-- Graph Analysis Visuals -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="border rounded p-3 bg-white shadow-sm flex flex-col">
+            <h4 class="font-bold text-xs text-gray-700 mb-2">Revenue Trend</h4>
+            <div class="relative h-44">
+              <canvas id="salesTrendChart"></canvas>
+            </div>
+          </div>
+          <div class="border rounded p-3 bg-white shadow-sm flex flex-col">
+            <h4 class="font-bold text-xs text-gray-700 mb-2">Top Selling Items (Units Sold)</h4>
+            <div class="relative h-44">
+              <canvas id="topItemsChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="border rounded p-3 bg-gray-50 flex-1 flex flex-col gap-2">
+          <div class="flex justify-between items-center">
+            <h4 class="font-bold text-xs text-gray-700">Order History & Items Sold</h4>
+            <button onclick="loadAdminRestaurantSales(selectedRestaurantId)" class="text-[10px] text-blue-600 font-bold hover:underline">Refresh Analytics</button>
+          </div>
+          <div class="flex-1 overflow-y-auto space-y-2" id="admin-sales-list">
+            <p class="text-xs text-gray-400 text-center py-10">Select a restaurant to view sales analytics.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: OPERATORS (OTP AUTH) -->
+      <div id="section-operators" class="flex-1 flex flex-col gap-4 overflow-y-auto hidden">
+        <div class="flex-1 overflow-y-auto space-y-2 border rounded p-2 bg-gray-50" id="admin-operators-list">
+          <p class="text-xs text-gray-400 text-center py-10">Select a restaurant to view operators.</p>
+        </div>
+      </div>
+
+      <!-- TAB 3: CREDENTIALS & RESTAURANT DETAILS -->
+      <div id="section-settings" class="flex-1 flex flex-col gap-4 overflow-y-auto hidden">
+        <form onsubmit="updateRestaurantDetails(event)" class="bg-gray-50 p-4 rounded-lg border space-y-3 max-w-md">
+          <h3 class="text-xs font-bold text-gray-700 uppercase">Edit POS Login & Details</h3>
+          <div>
+            <label class="block text-[10px] font-bold text-gray-600 mb-1">Restaurant Name</label>
+            <input type="text" id="edit-rest-name" required class="w-full border p-2 text-xs rounded bg-white">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-gray-600 mb-1">POS Login Username</label>
+            <input type="text" id="edit-rest-user" required class="w-full border p-2 text-xs rounded bg-white">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-gray-600 mb-1">New Password (leave blank to keep current)</label>
+            <input type="password" id="edit-rest-pass" placeholder="New Password" class="w-full border p-2 text-xs rounded bg-white">
+          </div>
+          <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded text-xs font-semibold">
+            Save Restaurant Changes
+          </button>
+        </form>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    let adminToken = localStorage.getItem('foodotg_admin_token') || '';
+    let selectedRestaurantId = null;
+    let selectedRestaurantName = '';
+    let currentAdminTab = 'menu';
+    let salesTrendChartInstance = null;
+    let topItemsChartInstance = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (adminToken) {
+        document.getElementById('admin-login-screen').classList.add('hidden');
+        loadRestaurants();
+      }
+    });
+
+    async function submitAdminLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('admin-user').value.trim();
+      const password = document.getElementById('admin-pass').value.trim();
+
+      const res = await fetch('/admin/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        adminToken = data.token;
+        localStorage.setItem('foodotg_admin_token', adminToken);
+        document.getElementById('admin-login-screen').classList.add('hidden');
+        loadRestaurants();
+      } else {
+        alert(data.error || 'Login failed');
+      }
+    }
+
+    function adminLogout() {
+      localStorage.removeItem('foodotg_admin_token');
+      location.reload();
+    }
+
+    async function loadRestaurants() {
+      const res = await fetch('/admin/api/restaurants', {
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      const data = await res.json();
+      const list = document.getElementById('restaurants-list');
+      document.getElementById('rest-count').innerText = data.restaurants.length;
+      list.innerHTML = '';
+
+      data.restaurants.forEach(r => {
+        const div = document.createElement('div');
+        div.className = `p-3 rounded-lg border flex justify-between items-center cursor-pointer transition ${selectedRestaurantId === r.id ? 'bg-amber-50 border-amber-500 shadow-sm' : 'bg-white hover:bg-gray-50'}`;
+        const isOnline = r.is_online === 1 || r.is_online === undefined;
+        div.innerHTML = `
+          <div onclick="selectRestaurant(${r.id}, '${r.restaurant_name}', '${r.username}')" class="flex-1">
+            <div class="flex items-center gap-2">
+              <h4 class="font-bold text-xs text-gray-800">${r.restaurant_name}</h4>
+              <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${isOnline ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                ${isOnline ? 'ONLINE' : 'OFFLINE'}
+              </span>
+            </div>
+            <p class="text-[10px] text-gray-500">User: ${r.username}</p>
+          </div>
+          <button onclick="deleteRestaurant(event, ${r.id})" class="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded text-[10px] font-bold">Delete</button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function addRestaurant(e) {
+      e.preventDefault();
+      const restaurant_name = document.getElementById('new-rest-name').value;
+      const username = document.getElementById('new-rest-user').value;
+      const password = document.getElementById('new-rest-pass').value;
+
+      const res = await fetch('/admin/api/restaurants', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({ restaurant_name, username, password })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        document.getElementById('new-rest-name').value = '';
+        document.getElementById('new-rest-user').value = '';
+        document.getElementById('new-rest-pass').value = '';
+        loadRestaurants();
+        alert('Restaurant created successfully!');
+      } else {
+        alert(data.error || 'Failed to create restaurant');
+      }
+    }
+
+    async function deleteRestaurant(e, id) {
+      e.stopPropagation();
+      if (!confirm('Are you sure you want to delete this restaurant and its database?')) return;
+      await fetch(`/admin/api/restaurants/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      if (selectedRestaurantId === id) {
+        selectedRestaurantId = null;
+        selectedRestaurantName = '';
+        document.getElementById('selected-rest-label').innerText = 'Select a restaurant from the left panel to control its database';
+        document.getElementById('admin-control-tabs').classList.add('opacity-50', 'pointer-events-none');
+        document.getElementById('admin-item-form').classList.add('opacity-50', 'pointer-events-none');
+        document.getElementById('admin-menu-list').innerHTML = `<p class="text-xs text-gray-400 text-center py-10">No restaurant selected.</p>`;
+      }
+      loadRestaurants();
+    }
+
+    function selectRestaurant(id, name, username) {
+      selectedRestaurantId = id;
+      selectedRestaurantName = name;
+      document.getElementById('selected-rest-label').innerText = `Active Control: ${name} (ID: ${id})`;
+      document.getElementById('admin-control-tabs').classList.remove('opacity-50', 'pointer-events-none');
+      document.getElementById('admin-item-form').classList.remove('opacity-50', 'pointer-events-none');
+
+      document.getElementById('edit-rest-name').value = name;
+      document.getElementById('edit-rest-user').value = username;
+      document.getElementById('edit-rest-pass').value = '';
+
+      loadRestaurants();
+      if (currentAdminTab === 'menu') loadAdminRestaurantMenu(id);
+      else if (currentAdminTab === 'sales') loadAdminRestaurantSales(id);
+    }
+
+    function switchAdminTab(tab) {
+      currentAdminTab = tab;
+      ['menu', 'operators', 'sales', 'settings'].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        const sec = document.getElementById(`section-${t}`);
+        if (t === tab) {
+          btn.className = "px-3 py-1 text-xs font-bold rounded bg-amber-600 text-white";
+          sec.classList.remove('hidden');
+        } else {
+          btn.className = "px-3 py-1 text-xs font-bold rounded bg-gray-200 text-gray-700";
+          sec.classList.add('hidden');
+        }
+      });
+
+      if (!selectedRestaurantId) return;
+      if (tab === 'menu') loadAdminRestaurantMenu(selectedRestaurantId);
+      else if (tab === 'operators') loadAdminOperators(selectedRestaurantId);
+      else if (tab === 'sales') loadAdminRestaurantSales(selectedRestaurantId);
+    }
+
+    async function loadAdminRestaurantMenu(restId) {
+      const list = document.getElementById('admin-menu-list');
+      list.innerHTML = `<p class="text-xs text-gray-400 text-center py-4">Loading menu...</p>`;
+
+      const res = await fetch(`/admin/api/restaurant/${restId}/menu`, {
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      const data = await res.json();
+      list.innerHTML = '';
+
+      if (!data.menu || data.menu.length === 0) {
+        list.innerHTML = `<p class="text-xs text-gray-400 text-center py-10">No items found for this restaurant.</p>`;
+        return;
+      }
+
+      data.menu.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'flex justify-between items-center bg-white p-2 rounded text-xs border shadow-sm';
+        row.innerHTML = `
+          <div>
+            <span class="font-bold text-gray-800">${item.name}</span> (${item.category}) - ₹${item.price} [${item.diet_type || 'Veg'}]
+          </div>
+          <button onclick="deleteRestaurantItem(${item.id})" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px] font-semibold">Remove</button>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    async function addRestaurantItem(e) {
+      e.preventDefault();
+      if (!selectedRestaurantId) return;
+
+      const name = document.getElementById('adm-item-name').value;
+      const category = document.getElementById('adm-item-cat').value;
+      const diet_type = document.getElementById('adm-item-diet').value;
+      const price = parseFloat(document.getElementById('adm-item-price').value);
+      const tax_rate = parseFloat(document.getElementById('adm-item-tax').value);
+
+      const res = await fetch(`/admin/api/restaurant/${selectedRestaurantId}/menu`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({ name, category, price, tax_rate, diet_type })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        document.getElementById('adm-item-name').value = '';
+        document.getElementById('adm-item-price').value = '';
+        loadAdminRestaurantMenu(selectedRestaurantId);
+      } else {
+        alert(data.error || 'Failed to add item');
+      }
+    }
+
+    async function deleteRestaurantItem(itemId) {
+      if (!confirm('Remove item from this restaurant POS menu?')) return;
+      await fetch(`/admin/api/restaurant/${selectedRestaurantId}/menu/${itemId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      loadAdminRestaurantMenu(selectedRestaurantId);
+    }
+
+    function renderAnalyticsCharts(orders, transactions) {
+      // 1. Revenue Trend (Grouped by Date)
+      const dateMap = {};
+      const sortedOrders = [...orders].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+      sortedOrders.forEach(o => {
+        const d = new Date(o.created_at).toLocaleDateString();
+        dateMap[d] = (dateMap[d] || 0) + (o.total || 0);
+      });
+
+      const dates = Object.keys(dateMap);
+      const revenues = Object.values(dateMap);
+
+      const ctxTrend = document.getElementById('salesTrendChart').getContext('2d');
+      if (salesTrendChartInstance) salesTrendChartInstance.destroy();
+      salesTrendChartInstance = new Chart(ctxTrend, {
+        type: 'line',
+        data: {
+          labels: dates.length ? dates : ['No Data'],
+          datasets: [{
+            label: 'Revenue (₹)',
+            data: revenues.length ? revenues : [0],
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+            borderWidth: 2,
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { font: { size: 10 } } },
+            x: { ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+
+      // 2. Top Selling Items (Grouped by Item Name)
+      const itemMap = {};
+      transactions.forEach(t => {
+        itemMap[t.itemName] = (itemMap[t.itemName] || 0) + (t.quantity || 1);
+      });
+
+      const sortedItems = Object.entries(itemMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      const itemNames = sortedItems.map(i => i[0]);
+      const itemQtys = sortedItems.map(i => i[1]);
+
+      const ctxItems = document.getElementById('topItemsChart').getContext('2d');
+      if (topItemsChartInstance) topItemsChartInstance.destroy();
+      topItemsChartInstance = new Chart(ctxItems, {
+        type: 'bar',
+        data: {
+          labels: itemNames.length ? itemNames : ['No Data'],
+          datasets: [{
+            label: 'Units Sold',
+            data: itemQtys.length ? itemQtys : [0],
+            backgroundColor: '#d97706',
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { font: { size: 10 }, stepSize: 1 } },
+            x: { ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    async function loadAdminRestaurantSales(restId) {
+      const list = document.getElementById('admin-sales-list');
+      list.innerHTML = `<p class="text-xs text-gray-400 text-center py-4">Loading sales analytics...</p>`;
+
+      const res = await fetch(`/admin/api/restaurant/${restId}/sales`, {
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        list.innerHTML = `<p class="text-xs text-red-500 text-center py-10">Failed to load sales analytics.</p>`;
+        return;
+      }
+
+      document.getElementById('sales-total-revenue').innerText = `₹${(data.total_revenue || 0).toFixed(2)}`;
+      document.getElementById('sales-total-orders').innerText = data.total_orders || 0;
+      document.getElementById('sales-avg-order').innerText = `₹${(data.avg_order_value || 0).toFixed(2)}`;
+
+      // Render Charts
+      renderAnalyticsCharts(data.orders || [], data.transactions || []);
+
+      list.innerHTML = '';
+      if (!data.orders || data.orders.length === 0) {
+        list.innerHTML = `<p class="text-xs text-gray-400 text-center py-10">No orders recorded yet.</p>`;
+        return;
+      }
+
+      data.orders.forEach(order => {
+        const div = document.createElement('div');
+        div.className = 'bg-white p-3 rounded border text-xs shadow-sm flex flex-col gap-1';
+        div.innerHTML = `
+          <div class="flex justify-between font-bold text-gray-800">
+            <span>Order #${order.id} (${order.order_type || 'Dine-In'})</span>
+            <span class="text-green-600">₹${order.total.toFixed(2)}</span>
+          </div>
+          <div class="text-[10px] text-gray-500 flex justify-between">
+            <span>Customer: ${order.customer_name || 'Walk-In'} | Payment: ${order.payment_method || 'N/A'}</span>
+            <span class="font-bold text-[#800000]">Billed By: ${order.billed_by || 'Admin'}</span>
+          </div>
+          <div class="text-[10px] text-gray-400 text-right italic">
+            ${new Date(order.created_at).toLocaleString()}
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function updateRestaurantDetails(e) {
+      e.preventDefault();
+      if (!selectedRestaurantId) return;
+
+      const restaurant_name = document.getElementById('edit-rest-name').value;
+      const username = document.getElementById('edit-rest-user').value;
+      const password = document.getElementById('edit-rest-pass').value;
+
+      const payload = { restaurant_name, username };
+      if (password) payload.password = password;
+
+      const res = await fetch(`/admin/api/restaurants/${selectedRestaurantId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({ restaurant_name, username, password })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        alert('Restaurant details updated successfully!');
+        loadRestaurants();
+        selectRestaurant(selectedRestaurantId, restaurant_name, username);
+      } else {
+        alert(data.error || 'Failed to update restaurant');
+      }
+    }
+
+    async function loadAdminOperators(restId) {
+      const list = document.getElementById('admin-operators-list');
+      list.innerHTML = `<p class="text-xs text-gray-400 text-center py-4">Loading operators...</p>`;
+
+      const res = await fetch(`/admin/api/restaurant/${restId}/operators`, {
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      const data = await res.json();
+      list.innerHTML = '';
+
+      if (!data.operators || data.operators.length === 0) {
+        list.innerHTML = `<p class="text-xs text-gray-400 text-center py-10">No pending/registered operators.</p>`;
+        return;
+      }
+
+      data.operators.forEach(op => {
+        const div = document.createElement('div');
+        div.className = 'bg-white p-3 rounded border text-xs shadow-sm flex justify-between items-center';
+        div.innerHTML = `
+          <div>
+            <p class="font-bold text-gray-800">${op.name}</p>
+            <p class="text-[10px] text-gray-500">${op.email} | ${op.phone}</p>
+            <p class="text-[10px] font-bold ${op.status === 'approved' ? 'text-green-600' : 'text-amber-600'}">${op.status.toUpperCase()}</p>
+          </div>
+          <div class="flex gap-2">
+            ${op.status !== 'approved' ? `<button onclick="approveOperator(${op.id})" class="bg-green-600 text-white px-2 py-1 rounded">Approve</button>` : ''}
+            <button onclick="deleteOperator(${op.id})" class="bg-red-600 text-white px-2 py-1 rounded">Delete</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function approveOperator(opId) {
+      if (!confirm('Approve this operator?')) return;
+      await fetch(`/admin/api/restaurant/${selectedRestaurantId}/operators/${opId}/approve`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      loadAdminOperators(selectedRestaurantId);
+    }
+
+    async function deleteOperator(opId) {
+      if (!confirm('Delete this operator?')) return;
+      await fetch(`/admin/api/restaurant/${selectedRestaurantId}/operators/${opId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      loadAdminOperators(selectedRestaurantId);
+    }
+  </script>
+</body>
+</html>
