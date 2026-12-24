@@ -206,12 +206,29 @@
     let currentAdminTab = 'menu';
     let salesTrendChartInstance = null;
     let topItemsChartInstance = null;
+    let adminAuthTimeoutTimer = null;
+
+    const AUTH_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+
+    function resetAdminAuthTimeout() {
+      if (adminAuthTimeoutTimer) clearTimeout(adminAuthTimeoutTimer);
+      adminAuthTimeoutTimer = setTimeout(() => {
+        localStorage.removeItem('foodotg_admin_token');
+        adminToken = '';
+        alert('Session expired due to inactivity. Please log in again.');
+        location.reload();
+      }, AUTH_TIMEOUT_MS);
+    }
 
     document.addEventListener('DOMContentLoaded', () => {
       if (adminToken) {
         document.getElementById('admin-login-screen').classList.add('hidden');
         loadRestaurants();
       }
+      ['mousedown', 'keydown', 'scroll', 'mousemove'].forEach(evt => {
+        document.addEventListener(evt, () => resetAdminAuthTimeout(), { passive: true });
+      });
+      if (adminToken) resetAdminAuthTimeout();
     });
 
     async function submitAdminLogin(e) {
@@ -365,13 +382,20 @@
       }
 
       data.menu.forEach(item => {
+        const isAvailable = (item.status || 'AVAILABLE') === 'AVAILABLE';
         const row = document.createElement('div');
         row.className = 'flex justify-between items-center bg-white p-2 rounded text-xs border shadow-sm';
         row.innerHTML = `
-          <div>
+          <div class="flex-1">
             <span class="font-bold text-gray-800">${item.name}</span> (${item.category}) - ₹${item.price} [${item.diet_type || 'Veg'}]
+            <span class="text-[9px] ${isAvailable ? 'text-green-600' : 'text-red-600'} font-bold ml-2">${isAvailable ? 'AVAILABLE' : 'OVER'}</span>
           </div>
-          <button onclick="deleteRestaurantItem(${item.id})" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px] font-semibold">Remove</button>
+          <div class="flex gap-1">
+            <button onclick="toggleMenuItemStatus(${item.id}, ${isAvailable})" class="bg-${isAvailable ? 'amber' : 'green'}-600 hover:bg-${isAvailable ? 'amber' : 'green'}-700 text-white px-2 py-1 rounded text-[9px] font-semibold">
+              ${isAvailable ? 'Mark OVER' : 'Mark AVAILABLE'}
+            </button>
+            <button onclick="deleteRestaurantItem(${item.id})" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px] font-semibold">Remove</button>
+          </div>
         `;
         list.appendChild(row);
       });
@@ -412,6 +436,25 @@
         headers: { 'Authorization': `Bearer ${adminToken}` }
       });
       loadAdminRestaurantMenu(selectedRestaurantId);
+    }
+
+    async function toggleMenuItemStatus(itemId, isCurrentlyAvailable) {
+      if (!selectedRestaurantId) return;
+      const newStatus = isCurrentlyAvailable ? 'OVER' : 'AVAILABLE';
+      const res = await fetch(`/pos/api/menu/${itemId}/status`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({ status: newStatus })
+      });
+      const data = await res.json();
+      if (data.success) {
+        loadAdminRestaurantMenu(selectedRestaurantId);
+      } else {
+        alert(data.error || 'Failed to update item status');
+      }
     }
 
     function renderAnalyticsCharts(orders, transactions) {

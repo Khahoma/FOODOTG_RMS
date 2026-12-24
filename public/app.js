@@ -6,6 +6,19 @@ let restaurantName = 'FoodOTG';
 let restaurantOnline = true;
 
 let currentOperator = null;
+let authTimeoutTimer = null;
+
+const AUTH_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+
+function resetAuthTimeout() {
+  if (authTimeoutTimer) clearTimeout(authTimeoutTimer);
+  authTimeoutTimer = setTimeout(() => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('foodotg_operator');
+    alert('Session expired due to inactivity. Please log in again.');
+    window.location.href = '/';
+  }, AUTH_TIMEOUT_MS);
+}
 
 document.addEventListener('DOMContentLoaded', function() {
   const savedOp = localStorage.getItem('foodotg_operator');
@@ -17,6 +30,13 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('operator-auth-modal').classList.remove('hidden');
     loadRestaurantsList();
   }
+
+  // Reset timeout on activity
+  ['mousedown', 'keydown', 'scroll', 'mousemove'].forEach(evt => {
+    document.addEventListener(evt, () => resetAuthTimeout(), { passive: true });
+  });
+  resetAuthTimeout();
+
   checkAuthAndLoad();
 });
 
@@ -198,6 +218,8 @@ function renderMenu(items) {
 
     const imageUrl = item.image_url || 'https://via.placeholder.com/300x160?text=FoodOTG';
     const taxRate = item.tax_rate || 5;
+    const itemStatus = item.status || 'AVAILABLE';
+    const isAvailable = itemStatus === 'AVAILABLE';
 
     card.innerHTML = `
       <div>
@@ -214,11 +236,14 @@ function renderMenu(items) {
             ${getDietBadge(item.diet_type)}
           </div>
           <p class="text-[10px] text-[#800000] font-bold uppercase tracking-widest opacity-60">${item.category}</p>
+          <span class="text-[10px] font-bold ${isAvailable ? 'text-green-600' : 'text-red-600'}">
+            ${isAvailable ? 'AVAILABLE' : 'OVER'}
+          </span>
         </div>
       </div>
       <div class="p-4 pt-0 flex justify-between items-center mt-2">
         <span class="text-[#800000] font-black text-xl tracking-tighter">₹${item.price.toFixed(2)}</span>
-        <button onclick="addToCart(${item.id})" class="bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] text-[10px] font-black px-4 py-2 rounded-lg transition shadow-md uppercase tracking-widest">
+        <button onclick="addToCart(${item.id})" ${!isAvailable ? 'disabled' : ''} class="bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] text-[10px] font-black px-4 py-2 rounded-lg transition shadow-md uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed">
           + Add Item
         </button>
       </div>
