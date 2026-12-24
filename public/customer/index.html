@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FoodOTG - Order Online</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --foodotg-red: #800000;
+      --foodotg-gold: #D4AF37;
+    }
+    .bg-foodotg-red { background-color: var(--foodotg-red); }
+    .text-foodotg-red { color: var(--foodotg-red); }
+    .bg-foodotg-gold { background-color: var(--foodotg-gold); }
+    .text-foodotg-gold { color: var(--foodotg-gold); }
+  </style>
+</head>
+<body class="bg-gray-50">
+  <!-- Header -->
+  <header class="bg-white shadow-md sticky top-0 z-50">
+    <div class="container py-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-full overflow-hidden border-2 border-foodotg-gold bg-foodotg-red flex items-center justify-center">
+            <span class="text-foodotg-gold text-2xl font-bold">F</span>
+          </div>
+          <h1 class="text-2xl font-black text-foodotg-red">FoodOTG</h1>
+        </div>
+        <div class="text-xs text-gray-500 uppercase tracking-wider">
+          Order Online • Fast Delivery
+        </div>
+      </div>
+    </div>
+
+    <!-- Location Selector -->
+    <div class="container">
+      <div class="bg-gray-50 rounded-xl p-4 mb-4" id="location-section">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">📍</span>
+          <div class="flex-1">
+            <select id="location-selector" class="w-full py-2 text-sm font-medium" onchange="filterRestaurantsByLocation()">
+              <option value="">Select your location</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Restaurant List -->
+  <main class="container">
+    <h2 class="text-lg font-bold text-gray-800 mb-4">Nearby Restaurants</h2>
+    <div id="restaurants-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div class="text-center py-10 text-gray-400">Select your location to see restaurants</div>
+    </div>
+  </main>
+
+  <!-- Restaurant Detail Modal -->
+  <div class="modal fade" id="restaurant-modal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header bg-foodotg-red text-white">
+          <h5 class="modal-title" id="modal-restaurant-name">Restaurant Name</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row">
+            <div class="col-md-5">
+              <img id="modal-restaurant-logo" src="" alt="Restaurant Logo" class="w-full rounded-xl mb-3">
+            </div>
+            <div class="col-md-7">
+              <p><strong>Status:</strong> <span id="modal-restaurant-status" class="badge bg-success">ONLINE</span></p>
+              <p><strong>Delivery Fee:</strong> ₹<span id="modal-delivery-fee">49</span></p>
+              <p><strong>Avg. Rating:</strong> <span id="modal-rating">4.5</span> ⭐</p>
+            </div>
+          </div>
+
+          <hr>
+          <h6 class="font-bold mb-3">Menu Items</h6>
+          <div id="modal-menu-items" class="space-y-3 max-h-60 overflow-y-auto">
+            <div class="text-center py-5 text-gray-400">Loading menu...</div>
+          </div>
+
+          <!-- Cart Summary -->
+          <div id="cart-summary" class="border-t pt-4 mt-4 hidden">
+            <div class="flex justify-between text-sm mb-2">
+              <span>Subtotal</span>
+              <span id="cart-subtotal">₹0</span>
+            </div>
+            <div class="flex justify-between text-sm mb-2">
+              <span>Delivery Fee</span>
+              <span id="cart-delivery">₹49</span>
+            </div>
+            <div class="flex justify-between text-lg font-bold mb-3">
+              <span>Total</span>
+              <span id="cart-total">₹0</span>
+            </div>
+            <button id="checkout-btn" class="btn btn-success w-full" onclick="openCheckout()">Checkout</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    let restaurants = [];
+    let selectedLocation = '';
+    let cart = [];
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function() {
+      fetchRestaurants();
+    });
+
+    async function fetchRestaurants() {
+      try {
+        const res = await fetch('/api/restaurants');
+        const data = await res.json();
+        if (data.success) {
+          restaurants = data.restaurants;
+          populateLocations();
+          filterRestaurantsByLocation();
+        }
+      } catch (e) {
+        console.error('Failed to fetch restaurants', e);
+        document.getElementById('restaurants-list').innerHTML = '<div class="text-center py-10 text-red-500">Failed to load restaurants</div>';
+      }
+    }
+
+    function populateLocations() {
+      const locations = [...new Set(restaurants.map(r => r.location || 'Default'))];
+      const select = document.getElementById('location-selector');
+
+      locations.forEach(loc => {
+        const opt = document.createElement('option');
+        opt.value = loc;
+        opt.textContent = loc;
+        select.appendChild(opt);
+      });
+    }
+
+    function filterRestaurantsByLocation() {
+      const list = document.getElementById('restaurants-list');
+      list.innerHTML = '';
+
+      const filtered = restaurants.filter(r => (selectedLocation === '' || r.location === selectedLocation) && r.is_online !== 0);
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="text-center py-10 text-gray-400">No restaurants available in this location</div>';
+        return;
+      }
+
+      filtered.forEach(restaurant => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-xl shadow-sm hover:shadow-md transition cursor-pointer';
+        card.innerHTML = `
+          <div class="p-4 flex gap-4" onclick="openRestaurantModal(${restaurant.id})">
+            <img src="${restaurant.logo_url || 'https://via.placeholder.com/80'}" alt="${restaurant.restaurant_name}" class="w-16 h-16 rounded-full object-cover">
+            <div class="flex-1">
+              <h3 class="font-bold text-gray-800">${restaurant.restaurant_name}</h3>
+              <p class="text-xs text-gray-500">${restaurant.location || 'Local Restaurant'}</p>
+              <span class="text-xs font-bold ${restaurant.is_online ? 'text-green-600' : 'text-red-600'}">
+                ${restaurant.is_online ? 'ONLINE' : 'OFFLINE'}
+              </span>
+            </div>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    async function openRestaurantModal(restaurantId) {
+      const modal = new bootstrap.Modal(document.getElementById('restaurant-modal'));
+
+      try {
+        const res = await fetch(`/pos/api/restaurant/info?dbId=${restaurantId}`);
+        const data = await res.json();
+
+        document.getElementById('modal-restaurant-name').textContent = data.restaurant || 'Restaurant';
+        document.getElementById('modal-restaurant-logo').src = data.logo_url || 'https://via.placeholder.com/300x200';
+        document.getElementById('modal-menu-items').innerHTML = '<div class="text-center py-5">Loading menu...</div>';
+
+        // Fetch menu items
+        await fetchRestaurantMenu(restaurantId, data.restaurant);
+      } catch (e) {
+        console.error('Failed to load restaurant', e);
+        document.getElementById('modal-restaurant-logo').src = 'https://via.placeholder.com/150';
+      }
+
+      modal.show();
+
+      // Reset cart
+      cart = [];
+      document.getElementById('cart-summary').classList.add('hidden');
+    }
+
+    async function fetchRestaurantMenu(restaurantId, restaurantName) {
+      const list = document.getElementById('modal-menu-items');
+
+      try {
+        const res = await fetch(`/pos/api/menu`);
+        const data = await res.json();
+
+        if (data.menu && data.menu.length > 0) {
+          const availableItems = data.menu.filter(item => (item.status || 'AVAILABLE') === 'AVAILABLE');
+
+          if (availableItems.length === 0) {
+            list.innerHTML = '<div class="text-center py-5 text-gray-400">No items available at the moment</div>';
+            return;
+          }
+
+          list.innerHTML = '';
+
+          availableItems.forEach(item => {
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'border rounded-lg p-3 flex justify-between items-center';
+            itemDiv.innerHTML = `
+              <div>
+                <h6 class="font-bold text-sm">${item.name}</h6>
+                <p class="text-xs text-gray-500">${item.category} • ₹${item.price.toFixed(2)}</p>
+              </div>
+              <button onclick="addToCartFromModal(${item.id}, ${item.price})" class="btn btn-outline-foodotg-red btn-sm">Add</button>
+            `;
+            list.appendChild(itemDiv);
+          });
+        } else {
+          list.innerHTML = '<div class="text-center py-5 text-gray-400">Menu coming soon</div>';
+        }
+      } catch (e) {
+        list.innerHTML = '<div class="text-center py-5 text-red-500">Failed to load menu</div>';
+      }
+    }
+
+    function addToCartFromModal(itemId, price) {
+      const existing = cart.find(c => c.id === itemId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ id: itemId, price, qty: 1 });
+      }
+      updateCartSummary();
+    }
+
+    function updateCartSummary() {
+      const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+      const delivery = subtotal > 200 ? 0 : 49;
+      const total = subtotal + delivery;
+
+      document.getElementById('cart-subtotal').textContent = '₹' + subtotal.toFixed(2);
+      document.getElementById('cart-delivery').textContent = '₹' + delivery.toFixed(2);
+      document.getElementById('cart-total').textContent = '₹' + total.toFixed(2);
+
+      if (cart.length > 0) {
+        document.getElementById('cart-summary').classList.remove('hidden');
+      } else {
+        document.getElementById('cart-summary').classList.add('hidden');
+      }
+    }
+
+    function openCheckout() {
+      alert('Checkout functionality will be implemented with payment gateway integration');
+    }
+  </script>
+</body>
+</html>

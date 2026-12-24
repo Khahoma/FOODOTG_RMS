@@ -41,28 +41,18 @@ const masterDbPath = path.join(__dirname, 'master.db');
 const masterDb = new sqlite3.Database(masterDbPath);
 
 masterDb.serialize(() => {
-  masterDb.run(
-    `CREATE TABLE IF NOT EXISTS restaurants (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      restaurant_name TEXT NOT NULL,
-      username TEXT UNIQUE NOT NULL,
-      password_hash TEXT NOT NULL,
-      db_file_path TEXT NOT NULL,
-      logo_url TEXT,
-      is_online INTEGER DEFAULT 1
-    )`,
-    () => {
-      masterDb.get('SELECT COUNT(*) as count FROM restaurants', async (err, row) => {
-        if (!err && row && row.count === 0) {
-          const hashedPassword = await bcrypt.hash('FoodOTG#0506', 10);
-          masterDb.run(
-            'INSERT INTO restaurants (restaurant_name, username, password_hash, db_file_path, logo_url, is_online) VALUES (?, ?, ?, ?, ?, ?)',
-            ['Cafe FoodOTG', 'FooDOTG', hashedPassword, 'FoodOTG.db', 'Logo_Green_BG_3.png', 1]
-          );
-        }
-      });
+  masterDb.run(`ALTER TABLE restaurants ADD COLUMN location TEXT`, (err) => {});
+  masterDb.run('UPDATE restaurants SET location = "Main Street" WHERE location IS NULL', (err) => {});
+
+  masterDb.get('SELECT COUNT(*) as count FROM restaurants', async (err, row) => {
+    if (!err && row && row.count === 0) {
+      const hashedPassword = await bcrypt.hash('FoodOTG#0506', 10);
+      masterDb.run(
+        'INSERT INTO restaurants (restaurant_name, username, password_hash, db_file_path, logo_url, is_online, location) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        ['Cafe FoodOTG', 'FooDOTG', hashedPassword, 'FoodOTG.db', 'Logo_Green_BG_3.png', 1, 'Main Street']
+      );
     }
-  );
+  });
 
   masterDb.run(
     `CREATE TABLE IF NOT EXISTS admin_users (
@@ -477,17 +467,39 @@ app.put('/pos/api/menu/:id/status', authenticateAndRouteDb, (req, res) => {
 });
 
 app.get('/api/restaurants', (req, res) => {
-  masterDb.all('SELECT id, restaurant_name, is_online FROM restaurants', [], (err, rows) => {
+  masterDb.all('SELECT id, restaurant_name, is_online, location FROM restaurants', [], (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json({ success: true, restaurants: rows });
   });
 });
 
 app.get('/pos/api/restaurants', (req, res) => {
-  masterDb.all('SELECT id, restaurant_name, is_online FROM restaurants', [], (err, rows) => {
+  masterDb.all('SELECT id, restaurant_name, is_online, location FROM restaurants', [], (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json({ success: true, restaurants: rows });
   });
+});
+
+// Customer website - restaurant info by ID
+app.get('/pos/api/restaurant/info', (req, res) => {
+  const dbId = req.query.dbId;
+  if (!dbId) {
+    return res.json({ success: true, restaurant: 'FoodOTG', logo_url: '', is_online: true, menu: [] });
+  }
+  masterDb.get('SELECT restaurant_name, logo_url, db_file_path FROM restaurants WHERE id = ?', [dbId], (err, row) => {
+    if (err || !row) {
+      return res.json({ success: true, restaurant: 'FoodOTG', logo_url: '' });
+    }
+    const db = getRestaurantDb(row.db_file_path);
+    db.all('SELECT * FROM menu WHERE status = "AVAILABLE"', [], (err2, items) => {
+      res.json({ success: true, restaurant: row.restaurant_name, logo_url: row.logo_url || '', menu: items });
+    });
+  });
+});
+
+// Serve customer website
+app.get('/customer', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'customer', 'index.html'));
 });
 
 app.post('/pos/api/register-operator', (req, res) => {
