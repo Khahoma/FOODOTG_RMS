@@ -1,7 +1,26 @@
-.aider*
-node_modules/
-.env
+# Database files (runtime data - never commit to git)
 *.db
-*-wal
-*-shm
-public/uploads/
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Node modules
+node_modules/
+public/node_modules/
+
+# Build artifacts
+foodotg-pos.exe
+*.exe
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+
+# Cache
+.cache/

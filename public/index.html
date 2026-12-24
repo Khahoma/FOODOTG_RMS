@@ -45,6 +45,9 @@
         <input type="checkbox" id="online-toggle" checked onchange="toggleRestaurantStatus(this.checked)" class="w-8 h-4 rounded-full bg-gray-600 transition-colors duration-300 focus:outline-none">
         <span class="text-[10px] font-bold uppercase" id="online-status-text">ON</span>
       </label>
+      <button id="logout-btn" onclick="logoutFromPOS()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 text-xs rounded-full font-bold shadow-md transition transform hover:scale-105 active:scale-95 hidden">
+        LOGOUT
+      </button>
     </div>
   </header>
 
@@ -271,6 +274,7 @@
         <p class="text-xs text-gray-400 uppercase tracking-widest mt-1">Authentication & Registration</p>
       </div>
 
+      
       <div>
         <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Select Restaurant</label>
         <select id="op-restaurant" required class="w-full p-3 border rounded-xl text-sm bg-white"></select>
@@ -314,6 +318,7 @@
           Register & Request Admin OTP
         </button>
       </form>
+
     </div>
   </div>
   <div id="checkout-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 z-[70]">
@@ -329,7 +334,7 @@
           <input type="text" id="cust-name" placeholder="Name" class="p-2 border rounded-lg text-sm w-full">
           <input type="text" id="cust-phone" placeholder="Phone Number" class="p-2 border rounded-lg text-sm w-full">
           <input type="email" id="cust-email" placeholder="Email Address" class="p-2 border rounded-lg text-sm col-span-2 w-full">
-          <input type="text" id="billed-by" placeholder="Billed By (Email/Phone OTP Verified)" class="p-2 border rounded-lg text-sm col-span-2 w-full">
+          <input type="text" id="billed-by" placeholder="Billed By (Email/Phone OTP Verified)" class="p-2 border rounded-lg text-sm col-span-2 w-full" readonly>
         </div>
       </div>
 

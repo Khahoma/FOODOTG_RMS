@@ -8,7 +8,7 @@ const multer = require('multer');
 const fs = require('fs');
 
 const app = express();
-const port = process.env.PORT || 3000;
+const port = process.env.PORT || 3001;
 const JWT_SECRET = process.env.JWT_SECRET || 'your_super_secret_key_change_this';
 
 app.use(express.json());
@@ -41,18 +41,28 @@ const masterDbPath = path.join(__dirname, 'master.db');
 const masterDb = new sqlite3.Database(masterDbPath);
 
 masterDb.serialize(() => {
-  masterDb.run(`ALTER TABLE restaurants ADD COLUMN location TEXT`, (err) => {});
-  masterDb.run('UPDATE restaurants SET location = "Main Street" WHERE location IS NULL', (err) => {});
-
-  masterDb.get('SELECT COUNT(*) as count FROM restaurants', async (err, row) => {
-    if (!err && row && row.count === 0) {
-      const hashedPassword = await bcrypt.hash('FoodOTG#0506', 10);
-      masterDb.run(
-        'INSERT INTO restaurants (restaurant_name, username, password_hash, db_file_path, logo_url, is_online, location) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        ['Cafe FoodOTG', 'FooDOTG', hashedPassword, 'FoodOTG.db', 'Logo_Green_BG_3.png', 1, 'Main Street']
-      );
+  masterDb.run(
+    `CREATE TABLE IF NOT EXISTS restaurants (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      restaurant_name TEXT NOT NULL,
+      username TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      db_file_path TEXT NOT NULL,
+      logo_url TEXT,
+      is_online INTEGER DEFAULT 1
+    )`,
+    () => {
+      masterDb.get('SELECT COUNT(*) as count FROM restaurants', async (err, row) => {
+        if (!err && row && row.count === 0) {
+          const hashedPassword = await bcrypt.hash('FoodOTG#0506', 10);
+          masterDb.run(
+            'INSERT INTO restaurants (restaurant_name, username, password_hash, db_file_path, logo_url, is_online) VALUES (?, ?, ?, ?, ?, ?)',
+            ['Cafe FoodOTG', 'FooDOTG', hashedPassword, 'FoodOTG.db', 'Logo_Green_BG_3.png', 1]
+          );
+        }
+      });
     }
-  });
+  );
 
   masterDb.run(
     `CREATE TABLE IF NOT EXISTS admin_users (
@@ -89,11 +99,9 @@ function getRestaurantDb(dbFileName) {
           price REAL NOT NULL,
           tax_rate REAL DEFAULT 5.0,
           diet_type TEXT DEFAULT 'Veg',
-          image_url TEXT,
-          status TEXT DEFAULT 'AVAILABLE'
+          image_url TEXT
         )`
       );
-      db.run(`ALTER TABLE menu ADD COLUMN status TEXT DEFAULT 'AVAILABLE'`, (err) => {});
       db.run(
         `CREATE TABLE IF NOT EXISTS pos_users (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -158,10 +166,7 @@ function getRestaurantDb(dbFileName) {
 function authenticateAndRouteDb(req, res, next) {
   const authHeader = req.headers['authorization'];
   if (!authHeader) {
-    req.restaurantName = 'Cafe FoodOTG';
-    req.dbFileName = 'FoodOTG.db';
-    req.db = getRestaurantDb('FoodOTG.db');
-    return next();
+    return res.status(401).json({ error: 'Authentication required. Please login to continue.' });
   }
 
   const token = authHeader.split(' ')[1];
@@ -267,23 +272,6 @@ app.post('/admin/api/restaurant/:id/menu', (req, res) => {
       }
     );
     stmt.finalize();
-  });
-});
-
-// Update menu item status (OVER/AVAILABLE) - Admin endpoint
-app.put('/admin/api/restaurant/:id/menu/:itemId/status', (req, res) => {
-  const { id, itemId } = req.params;
-  const { status } = req.body;
-  if (!['AVAILABLE', 'OVER'].includes(status)) {
-    return res.status(400).json({ error: 'Invalid status' });
-  }
-  masterDb.get('SELECT db_file_path FROM restaurants WHERE id = ?', [id], (err, row) => {
-    if (!row) return res.status(404).json({ error: 'Restaurant not found' });
-    const rdb = getRestaurantDb(row.db_file_path);
-    rdb.run('UPDATE menu SET status = ? WHERE id = ?', [status, itemId], function(err) {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json({ success: true, status });
-    });
   });
 });
 
@@ -454,52 +442,18 @@ app.delete('/pos/api/menu/:id', authenticateAndRouteDb, (req, res) => {
   });
 });
 
-// Toggle menu item status (OVER/AVAILABLE)
-app.put('/pos/api/menu/:id/status', authenticateAndRouteDb, (req, res) => {
-  const { status } = req.body;
-  if (!['AVAILABLE', 'OVER'].includes(status)) {
-    return res.status(400).json({ error: 'Invalid status. Must be AVAILABLE or OVER' });
-  }
-  req.db.run('UPDATE menu SET status = ? WHERE id = ?', [status, req.params.id], function(err) {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json({ success: true, status });
-  });
-});
-
 app.get('/api/restaurants', (req, res) => {
-  masterDb.all('SELECT id, restaurant_name, is_online, location FROM restaurants', [], (err, rows) => {
+  masterDb.all('SELECT id, restaurant_name, is_online FROM restaurants', [], (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json({ success: true, restaurants: rows });
   });
 });
 
 app.get('/pos/api/restaurants', (req, res) => {
-  masterDb.all('SELECT id, restaurant_name, is_online, location FROM restaurants', [], (err, rows) => {
+  masterDb.all('SELECT id, restaurant_name, is_online FROM restaurants', [], (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json({ success: true, restaurants: rows });
   });
-});
-
-// Customer website - restaurant info by ID
-app.get('/pos/api/restaurant/info', (req, res) => {
-  const dbId = req.query.dbId;
-  if (!dbId) {
-    return res.json({ success: true, restaurant: 'FoodOTG', logo_url: '', is_online: true, menu: [] });
-  }
-  masterDb.get('SELECT restaurant_name, logo_url, db_file_path FROM restaurants WHERE id = ?', [dbId], (err, row) => {
-    if (err || !row) {
-      return res.json({ success: true, restaurant: 'FoodOTG', logo_url: '' });
-    }
-    const db = getRestaurantDb(row.db_file_path);
-    db.all('SELECT * FROM menu WHERE status = "AVAILABLE"', [], (err2, items) => {
-      res.json({ success: true, restaurant: row.restaurant_name, logo_url: row.logo_url || '', menu: items });
-    });
-  });
-});
-
-// Serve customer website
-app.get('/customer', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'customer', 'index.html'));
 });
 
 app.post('/pos/api/register-operator', (req, res) => {
@@ -524,13 +478,18 @@ app.post('/pos/api/register-operator', (req, res) => {
 
 app.post('/pos/api/operator-login', (req, res) => {
   const { restaurantId, email, phone } = req.body;
-  masterDb.get('SELECT db_file_path FROM restaurants WHERE id = ?', [restaurantId], (err, row) => {
+  masterDb.get('SELECT db_file_path, restaurant_name FROM restaurants WHERE id = ?', [restaurantId], (err, row) => {
     if (!row) return res.status(404).json({ error: 'Restaurant not found' });
     const rdb = getRestaurantDb(row.db_file_path);
     rdb.get('SELECT * FROM pos_users WHERE email = ? AND phone = ?', [email, phone], (err, user) => {
       if (err || !user) return res.status(401).json({ error: 'Operator not found' });
       if (user.status !== 'approved') return res.status(403).json({ error: 'Account pending admin authorization / OTP approval.' });
-      res.json({ success: true, user });
+      const token = jwt.sign(
+        { id: restaurantId, restaurantName: row.restaurant_name, dbFile: row.db_file_path },
+        JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+      res.json({ success: true, user, token });
     });
   });
 });
@@ -617,27 +576,14 @@ app.put('/pos/api/restaurant/status', authenticateAndRouteDb, (req, res) => {
 
     masterDb.run('UPDATE restaurants SET is_online = ? WHERE id = ?', [is_online, row.id], function(updateErr) {
       if (updateErr) return res.status(500).json({ error: updateErr.message });
-
-      // Auto-reset menu items to AVAILABLE when restaurant goes online
-      if (is_online === 1 || is_online === true) {
-        const db = getRestaurantDb(req.dbFileName);
-        db.run('UPDATE menu SET status = "AVAILABLE"', (resetErr) => {
-          console.log(`Menu items auto-reset for restaurant ${row.id}`);
-        });
-      }
-
-      res.json({ success: true, is_online });
+      res.json({ success: true });
     });
   });
 });
 
-// Logout endpoints
+// Logout endpoint for POS operators
 app.post('/pos/api/logout', (req, res) => {
   res.json({ success: true, message: 'Logged out successfully' });
-});
-
-app.post('/admin/api/logout', (req, res) => {
-  res.json({ success: true, message: 'Admin logged out successfully' });
 });
 
 app.listen(port, () => {
