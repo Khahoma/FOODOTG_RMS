@@ -4,11 +4,12 @@ let currentImageUrl = '';
 let currentLogoUrl = '';
 let restaurantName = 'FoodOTG';
 let restaurantOnline = true;
-let authToken = localStorage.getItem('pos_auth_token') || null;
+let authToken = null;  // Clear token - require login every time
 
 document.addEventListener('DOMContentLoaded', function() {
-  // Show operator auth modal by default
+  // Always show operator auth modal - require login every time
   document.getElementById('operator-auth-modal').classList.remove('hidden');
+  document.getElementById('logout-btn').classList.add('hidden');  // Hide logout until logged in
   loadRestaurantsList();
 });
 
