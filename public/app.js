@@ -4,13 +4,146 @@ let currentImageUrl = '';
 let currentLogoUrl = '';
 let restaurantName = 'FoodOTG';
 let restaurantOnline = true;
+let authToken = localStorage.getItem('pos_auth_token') || null;
 
 document.addEventListener('DOMContentLoaded', function() {
-  checkAuthAndLoad();
+  // Show operator auth modal by default
+  document.getElementById('operator-auth-modal').classList.remove('hidden');
+  loadRestaurantsList();
 });
 
+async function submitOperatorLogin(e) {
+  e.preventDefault();
+  const restaurantId = document.getElementById('op-restaurant').value;
+  const email = document.getElementById('op-login-email').value.trim();
+  const phone = document.getElementById('op-login-phone').value.trim();
+
+  if (!restaurantId) {
+    alert('Please select a restaurant');
+    return;
+  }
+
+  try {
+    const res = await fetch('/pos/api/operator-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ restaurantId, email, phone })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      if (data.token) {
+        authToken = data.token;
+        localStorage.setItem('pos_auth_token', data.token);
+      }
+      const billedBy = `${data.user.name} (${data.user.email})`;
+      localStorage.setItem('foodotg_billed_by', billedBy);
+      const billedByField = document.getElementById('billed-by');
+      if (billedByField) {
+        billedByField.value = billedBy;
+      }
+      document.getElementById('operator-auth-modal').classList.add('hidden');
+      document.getElementById('logout-btn').classList.remove('hidden');
+      checkAuthAndLoad();
+      alert(`Welcome back, ${data.user.name}!`);
+    } else {
+      alert(data.error || 'Login failed or pending admin approval.');
+    }
+  } catch (err) {
+    alert('Network error during operator login.');
+  }
+}
+
+async function submitOperatorRegister(e) {
+  e.preventDefault();
+  const restaurantId = document.getElementById('op-restaurant').value;
+  const name = document.getElementById('op-reg-name').value.trim();
+  const phone = document.getElementById('op-reg-phone').value.trim();
+  const email = document.getElementById('op-reg-email').value.trim();
+
+  if (!restaurantId) {
+    alert('Please select a restaurant');
+    return;
+  }
+
+  try {
+    const res = await fetch('/pos/api/register-operator', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ restaurantId, name, phone, email })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      alert(data.message || 'Registration successful! Please wait for Admin Email OTP approval.');
+      switchAuthTab('login');
+    } else {
+      alert(data.error || 'Registration failed.');
+    }
+  } catch (err) {
+    alert('Network error during registration.');
+  }
+}
+
+function switchAuthTab(tab) {
+  const loginTab = document.getElementById('auth-tab-login');
+  const regTab = document.getElementById('auth-tab-register');
+  const loginForm = document.getElementById('auth-form-login');
+  const regForm = document.getElementById('auth-form-register');
+
+  if (tab === 'login') {
+    loginTab.className = "flex-1 pb-2 font-bold text-xs uppercase border-b-2 border-[#800000] text-[#800000]";
+    regTab.className = "flex-1 pb-2 font-bold text-xs uppercase text-gray-400";
+    loginForm.classList.remove('hidden');
+    regForm.classList.add('hidden');
+  } else {
+    regTab.className = "flex-1 pb-2 font-bold text-xs uppercase border-b-2 border-[#800000] text-[#800000]";
+    loginTab.className = "flex-1 pb-2 font-bold text-xs uppercase text-gray-400";
+    regForm.classList.remove('hidden');
+    loginForm.classList.add('hidden');
+  }
+}
+
+function logoutFromPOS() {
+  if (confirm('Are you sure you want to logout?')) {
+    localStorage.removeItem('pos_auth_token');
+    authToken = null;
+    cart = [];
+    updateCartUI();
+    closeMobileCart();
+    document.getElementById('operator-auth-modal').classList.remove('hidden');
+    loadRestaurantsList();
+    alert('Logged out successfully.');
+  }
+}
+
+async function loadRestaurantsList() {
+  try {
+    const res = await fetch('/api/restaurants');
+    const data = await res.json();
+    const select = document.getElementById('op-restaurant');
+    if (!select) return;
+    select.innerHTML = '<option value="" disabled selected>Choose a restaurant...</option>';
+    if (data.restaurants && data.restaurants.length > 0) {
+      data.restaurants.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.id;
+        const isOnline = r.is_online === 1 || r.is_online === true || r.is_online === '1' || r.is_online === 'true' || r.is_online === undefined;
+        opt.textContent = `${r.restaurant_name} (${isOnline ? 'ONLINE' : 'OFFLINE'})`;
+        // Allow selecting all restaurants including offline ones
+        select.appendChild(opt);
+      });
+    }
+  } catch (e) {
+    console.error('Failed to load restaurants', e);
+  }
+}
+
 function checkAuthAndLoad() {
-  fetch('/pos/api/menu')
+  const headers = {};
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  fetch('/pos/api/menu', { headers })
     .then(res => {
       if (!res.ok) {
         console.error('Failed to load menu:', res.status);
@@ -450,9 +583,14 @@ function processOrder() {
   const total = parseFloat(totalStr);
   const paymentMethod = document.getElementById('payment-method').value;
 
+  const headers = { 'Content-Type': 'application/json' };
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
   fetch('/pos/api/orders', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({ total, paymentMethod })
   })
   .then(res => res.json())

@@ -45,6 +45,9 @@
         <input type="checkbox" id="online-toggle" checked onchange="toggleRestaurantStatus(this.checked)" class="w-8 h-4 rounded-full bg-gray-600 transition-colors duration-300 focus:outline-none">
         <span class="text-[10px] font-bold uppercase" id="online-status-text">ON</span>
       </label>
+      <button id="logout-btn" onclick="logoutFromPOS()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 text-xs rounded-full font-bold shadow-md transition transform hover:scale-105 active:scale-95 hidden">
+        LOGOUT
+      </button>
     </div>
   </header>
 
@@ -263,12 +266,76 @@
     </div>
   </div>
 
-  <!-- Checkout Modal -->
+  <!-- Operator Login / Registration Modal -->
+  <div id="operator-auth-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 z-[80]">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-6 border-t-8 border-[#800000]">
+      <div class="text-center">
+        <h3 class="text-2xl font-black text-[#800000] uppercase tracking-tighter">POS Operator Access</h3>
+        <p class="text-xs text-gray-400 uppercase tracking-widest mt-1">Authentication & Registration</p>
+      </div>
+
+      
+      <div>
+        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Select Restaurant</label>
+        <select id="op-restaurant" required class="w-full p-3 border rounded-xl text-sm bg-white"></select>
+      </div>
+
+      <div class="flex border-b">
+        <button onclick="switchAuthTab('login')" id="auth-tab-login" class="flex-1 pb-2 font-bold text-xs uppercase border-b-2 border-[#800000] text-[#800000]">Operator Login</button>
+        <button onclick="switchAuthTab('register')" id="auth-tab-register" class="flex-1 pb-2 font-bold text-xs uppercase text-gray-400">New User Register</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="auth-form-login" onsubmit="submitOperatorLogin(event)" class="space-y-4 text-left">
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Email Address</label>
+          <input type="email" id="op-login-email" required class="w-full p-3 border rounded-xl text-sm" placeholder="operator@foodotg.com">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Phone Number</label>
+          <input type="text" id="op-login-phone" required class="w-full p-3 border rounded-xl text-sm" placeholder="9876543210">
+        </div>
+        <button type="submit" class="w-full bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] font-black py-3.5 rounded-xl uppercase tracking-widest shadow-lg text-xs">
+          Login & Start Billing
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="auth-form-register" onsubmit="submitOperatorRegister(event)" class="space-y-3 text-left hidden">
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Full Name</label>
+          <input type="text" id="op-reg-name" required class="w-full p-2.5 border rounded-xl text-sm" placeholder="John Doe">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Phone Number</label>
+          <input type="text" id="op-reg-phone" required class="w-full p-2.5 border rounded-xl text-sm" placeholder="9876543210">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Email Address</label>
+          <input type="email" id="op-reg-email" required class="w-full p-2.5 border rounded-xl text-sm" placeholder="operator@foodotg.com">
+        </div>
+        <button type="submit" class="w-full bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] font-black py-3.5 rounded-xl uppercase tracking-widest shadow-lg text-xs">
+          Register & Request Admin OTP
+        </button>
+      </form>
+
+    </div>
+  </div>
   <div id="checkout-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 z-[70]">
     <div class="bg-white rounded-2xl sm:rounded-3xl max-w-full sm:max-w-md w-full p-4 sm:p-6 sm:p-10 shadow-2xl space-y-4 sm:space-y-8 text-center border-t-6 sm:border-t-8 border-[#800000]">
       <div>
         <h3 class="text-2xl sm:text-3xl font-black text-[#800000] uppercase tracking-tighter">Settlement</h3>
         <p class="text-xs text-gray-400 uppercase tracking-widest mt-1">Order Finalization</p>
+      </div>
+
+      <div class="space-y-4 text-left">
+        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest">Customer Details</label>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" id="cust-name" placeholder="Name" class="p-2 border rounded-lg text-sm w-full">
+          <input type="text" id="cust-phone" placeholder="Phone Number" class="p-2 border rounded-lg text-sm w-full">
+          <input type="email" id="cust-email" placeholder="Email Address" class="p-2 border rounded-lg text-sm col-span-2 w-full">
+          <input type="text" id="billed-by" placeholder="Billed By (Email/Phone OTP Verified)" class="p-2 border rounded-lg text-sm col-span-2 w-full" readonly>
+        </div>
       </div>
 
       <div class="space-y-4 text-left">

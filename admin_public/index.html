@@ -90,6 +90,7 @@
       <!-- Sub-Tabs for Selected Restaurant Control -->
       <div id="admin-control-tabs" class="flex gap-2 border-b pb-2 opacity-50 pointer-events-none">
         <button onclick="switchAdminTab('menu')" id="tab-menu" class="px-3 py-1 text-xs font-bold rounded bg-amber-600 text-white">Menu & Database</button>
+        <button onclick="switchAdminTab('operators')" id="tab-operators" class="px-3 py-1 text-xs font-bold rounded bg-gray-200 text-gray-700">POS Operators (OTP Auth)</button>
         <button onclick="switchAdminTab('sales')" id="tab-sales" class="px-3 py-1 text-xs font-bold rounded bg-gray-200 text-gray-700">Sales Analysis & Orders</button>
         <button onclick="switchAdminTab('settings')" id="tab-settings" class="px-3 py-1 text-xs font-bold rounded bg-gray-200 text-gray-700">Credentials & Details</button>
       </div>
@@ -162,6 +163,13 @@
           <div class="flex-1 overflow-y-auto space-y-2" id="admin-sales-list">
             <p class="text-xs text-gray-400 text-center py-10">Select a restaurant to view sales analytics.</p>
           </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: OPERATORS (OTP AUTH) -->
+      <div id="section-operators" class="flex-1 flex flex-col gap-4 overflow-y-auto hidden">
+        <div class="flex-1 overflow-y-auto space-y-2 border rounded p-2 bg-gray-50" id="admin-operators-list">
+          <p class="text-xs text-gray-400 text-center py-10">Select a restaurant to view operators.</p>
         </div>
       </div>
 
@@ -244,9 +252,15 @@
       data.restaurants.forEach(r => {
         const div = document.createElement('div');
         div.className = `p-3 rounded-lg border flex justify-between items-center cursor-pointer transition ${selectedRestaurantId === r.id ? 'bg-amber-50 border-amber-500 shadow-sm' : 'bg-white hover:bg-gray-50'}`;
+        const isOnline = r.is_online === 1 || r.is_online === undefined;
         div.innerHTML = `
           <div onclick="selectRestaurant(${r.id}, '${r.restaurant_name}', '${r.username}')" class="flex-1">
-            <h4 class="font-bold text-xs text-gray-800">${r.restaurant_name}</h4>
+            <div class="flex items-center gap-2">
+              <h4 class="font-bold text-xs text-gray-800">${r.restaurant_name}</h4>
+              <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${isOnline ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                ${isOnline ? 'ONLINE' : 'OFFLINE'}
+              </span>
+            </div>
             <p class="text-[10px] text-gray-500">User: ${r.username}</p>
           </div>
           <button onclick="deleteRestaurant(event, ${r.id})" class="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded text-[10px] font-bold">Delete</button>
@@ -317,7 +331,7 @@
 
     function switchAdminTab(tab) {
       currentAdminTab = tab;
-      ['menu', 'sales', 'settings'].forEach(t => {
+      ['menu', 'operators', 'sales', 'settings'].forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
         const sec = document.getElementById(`section-${t}`);
         if (t === tab) {
@@ -331,6 +345,7 @@
 
       if (!selectedRestaurantId) return;
       if (tab === 'menu') loadAdminRestaurantMenu(selectedRestaurantId);
+      else if (tab === 'operators') loadAdminOperators(selectedRestaurantId);
       else if (tab === 'sales') loadAdminRestaurantSales(selectedRestaurantId);
     }
 
@@ -510,7 +525,10 @@
           </div>
           <div class="text-[10px] text-gray-500 flex justify-between">
             <span>Customer: ${order.customer_name || 'Walk-In'} | Payment: ${order.payment_method || 'N/A'}</span>
-            <span>${new Date(order.created_at).toLocaleString()}</span>
+            <span class="font-bold text-[#800000]">Billed By: ${order.billed_by || 'Admin'}</span>
+          </div>
+          <div class="text-[10px] text-gray-400 text-right italic">
+            ${new Date(order.created_at).toLocaleString()}
           </div>
         `;
         list.appendChild(div);
@@ -544,6 +562,57 @@
       } else {
         alert(data.error || 'Failed to update restaurant');
       }
+    }
+
+    async function loadAdminOperators(restId) {
+      const list = document.getElementById('admin-operators-list');
+      list.innerHTML = `<p class="text-xs text-gray-400 text-center py-4">Loading operators...</p>`;
+
+      const res = await fetch(`/admin/api/restaurant/${restId}/operators`, {
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      const data = await res.json();
+      list.innerHTML = '';
+
+      if (!data.operators || data.operators.length === 0) {
+        list.innerHTML = `<p class="text-xs text-gray-400 text-center py-10">No pending/registered operators.</p>`;
+        return;
+      }
+
+      data.operators.forEach(op => {
+        const div = document.createElement('div');
+        div.className = 'bg-white p-3 rounded border text-xs shadow-sm flex justify-between items-center';
+        div.innerHTML = `
+          <div>
+            <p class="font-bold text-gray-800">${op.name}</p>
+            <p class="text-[10px] text-gray-500">${op.email} | ${op.phone}</p>
+            <p class="text-[10px] font-bold ${op.status === 'approved' ? 'text-green-600' : 'text-amber-600'}">${op.status.toUpperCase()}</p>
+          </div>
+          <div class="flex gap-2">
+            ${op.status !== 'approved' ? `<button onclick="approveOperator(${op.id})" class="bg-green-600 text-white px-2 py-1 rounded">Approve</button>` : ''}
+            <button onclick="deleteOperator(${op.id})" class="bg-red-600 text-white px-2 py-1 rounded">Delete</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function approveOperator(opId) {
+      if (!confirm('Approve this operator?')) return;
+      await fetch(`/admin/api/restaurant/${selectedRestaurantId}/operators/${opId}/approve`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      loadAdminOperators(selectedRestaurantId);
+    }
+
+    async function deleteOperator(opId) {
+      if (!confirm('Delete this operator?')) return;
+      await fetch(`/admin/api/restaurant/${selectedRestaurantId}/operators/${opId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      loadAdminOperators(selectedRestaurantId);
     }
   </script>
 </body>
