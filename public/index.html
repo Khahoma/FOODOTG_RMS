@@ -11,6 +11,8 @@
       --foodotg-deep-red: #4A0000;
       --foodotg-gold: #D4AF37;
       --foodotg-light-gold: #F3E5AB;
+      --toggle-green: #22c55e;
+      --toggle-red: #ef4444;
     }
     .bg-foodotg-red { background-color: var(--foodotg-red); }
     .text-foodotg-red { color: var(--foodotg-red); }
@@ -19,33 +21,161 @@
     .text-foodotg-gold { color: var(--foodotg-gold); }
     .border-foodotg-gold { border-color: var(--foodotg-gold); }
     .hover-bg-foodotg-deep-red:hover { background-color: var(--foodotg-deep-red); }
+
+    /* Search bar styles */
+    .search-container {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      max-width: 340px;
+      width: 260px;
+    }
+
+    /* Search input pill style - semi-transparent */
+    .search-input {
+      background-color: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 50px;
+      padding: 6px 14px 6px 34px;
+      height: auto;
+      min-height: 2.5rem;
+      transition: all 0.2s ease;
+      color: #ffffff;
+    }
+
+    .search-input::placeholder {
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: #800000;
+      box-shadow: 0 0 0 3px rgba(128, 0, 0, 0.1);
+    }
+
+    /* Magnifying glass icon */
+    .search-icon {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    /* Toggle switch styles - 68x26 sliding knob */
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 68px;
+      height: 26px;
+      background-color: #dc2626;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch:hover {
+      background-color: #ef4444;
+    }
+
+    .toggle-switch.on {
+      background-color: #16a34a;
+    }
+
+    .toggle-knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 22px;
+      height: 22px;
+      background-color: white;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      transition: transform 0.25s ease;
+    }
+
+    .toggle-switch.on .toggle-knob {
+      transform: translateX(42px);
+    }
+
+    .toggle-label {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 10px;
+      font-weight: bold;
+      color: white;
+      white-space: nowrap;
+      letter-spacing: 0.05em;
+    }
+
+    /* When ON: knob slides right, "ON" text sits in the left empty space */
+    .toggle-label.on {
+      left: 14px;
+    }
+
+    /* When OFF: knob sits left, "OFF" text sits in the right empty space */
+    .toggle-label.off {
+      left: 34px;
+    }
+  </style>
+
+  <!-- Legacy override block: prevent older width:100% or flex rules from stretching -->
+  <style>
+    /* Header scoped overrides - must stay compact */
+    .pos-header * { box-sizing: content-box; }
+    .pos-header button { width: auto !important; min-width: 0 !important; }
+    .pos-header .toggle-switch { width: 68px !important; height: 26px !important; }
+    .pos-header .search-container { width: 320px !important; max-width: 28vw !important; }
   </style>
 </head>
 <body class="bg-[#F9F7F2] font-sans h-screen flex flex-col">
   <!-- Restaurant Logo/Header Section -->
-  <header class="bg-[#800000] text-white p-4 shadow-lg flex justify-between items-center relative border-b-4 border-[#D4AF37]">
-    <div class="flex items-center gap-3">
-      <div id="restaurant-logo" class="w-14 h-14 rounded-full overflow-hidden border-2 border-[#D4AF37] bg-[#4A0000] shadow-inner flex items-center justify-center">
-        <span class="text-[#D4AF37] text-2xl font-bold">F</span>
+  <!-- Single-row header: left logo + name, centered search, right 2x2 action block -->
+  <header id="pos-header" class="bg-[#800000] text-white shadow-lg border-b-4 border-[#D4AF37]" style="display: flex; align-items: center; justify-content: space-between; position: relative; gap: 12px; padding: 10px 16px;">
+    <!-- Left: logo + restaurant name (name only, no tagline) -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div id="restaurant-logo" class="flex-shrink-0 relative cursor-pointer select-none" style="width: 48px; height: 48px;" title="Change logo" onclick="isAdmin ? openLogoManager() : null">
+        <div id="logo-frame" class="w-12 h-12 rounded-full overflow-hidden border-2 border-[#D4AF37] bg-[#4A0000] shadow-inner flex items-center justify-center">
+          <span class="text-[#D4AF37] text-xl font-bold">F</span>
+        </div>
+        <!-- Camera hint: visible only for admins while no logo is set (via updateLogoBadge) -->
+        <div id="logo-camera-badge" class="hidden absolute -bottom-1 -right-1 bg-[#D4AF37] text-[#4A0000] text-[10px] w-5 h-5 rounded-full border-2 border-[#800000] flex items-center justify-center" title="Add logo">📷</div>
       </div>
-      <div>
-        <h1 id="restaurant-name" class="text-2xl font-black tracking-tighter text-[#D4AF37] uppercase">Loading...</h1>
-        <p class="text-[10px] text-[#F3E5AB] font-bold tracking-[0.2em] uppercase opacity-80">Premium POS Portal</p>
-      </div>
+      <h1 id="restaurant-name" class="text-lg sm:text-xl font-black tracking-tighter text-[#D4AF37] uppercase truncate whitespace-nowrap cursor-default select-none">Loading...</h1>
     </div>
-    <div class="flex gap-4 items-center">
-      <button onclick="openManageModal()" class="bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] px-4 py-1.5 text-xs rounded-full font-bold shadow-md transition transform hover:scale-105 active:scale-95">
+
+    <!-- Centered transparent pill search bar (no F badge) -->
+    <div class="search-container" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 320px; max-width: 28vw;">
+      <div class="absolute" style="left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none;">
+        <svg class="h-3.5 w-3.5" style="color: rgba(255,255,255,0.7);" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.1 6.65a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+      <input type="text" id="search-input" placeholder="Search items..." class="search-input w-full text-sm">
+      <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs leading-none px-1" style="color: rgba(255,255,255,0.6);" title="Clear search">&times;</button>
+    </div>
+
+    <!-- Right side: compact 2x2 action grid (never full-width) -->
+    <div class="hidden md:block flex-shrink-0" style="display: grid; grid-template-columns: repeat(2, max-content); gap: 6px 10px; align-items: center; justify-items: end; flex-shrink: 0; width: auto; min-width: 0;">
+      <!-- Row 1: Upload Menu | ONLINE/OFFLINE toggle -->
+      <button id="upload-menu-btn" onclick="openUploadModal()" class="bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95" style="padding: 5px 14px; font-size: 12px; white-space: nowrap; width: auto; min-width: 0;">
+        Upload Menu
+      </button>
+      <div class="relative" style="width: 68px; flex-shrink: 0;">
+        <input type="checkbox" id="online-toggle" checked onchange="toggleRestaurantStatus(this.checked)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" style="margin:0;">
+        <div class="toggle-switch on" id="online-toggle-track">
+          <div class="toggle-knob"></div>
+          <span class="toggle-label toggle-label-on">ON</span>
+          <span class="toggle-label toggle-label-off">OFF</span>
+        </div>
+      </div>
+
+      <!-- Row 2: MANAGE MENU | LOGOUT -->
+      <button onclick="openManageModal()" class="bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95" style="padding: 5px 14px; font-size: 12px; white-space: nowrap; width: auto; min-width: 0;">
         ⚙ MANAGE MENU
       </button>
-      <button id="change-logo-btn" onclick="openLogoManager()" class="bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] px-4 py-1.5 text-xs rounded-full font-bold shadow-md transition transform hover:scale-105 active:scale-95">
-        CHANGE LOGO
-      </button>
-      <label class="flex items-center gap-2 bg-[#4A0000] px-3 py-1.5 rounded-full border border-[#D4AF37]/30 cursor-pointer">
-        <span class="text-[10px] text-[#F3E5AB] font-bold uppercase tracking-wider">ONLINE</span>
-        <input type="checkbox" id="online-toggle" checked onchange="toggleRestaurantStatus(this.checked)" class="w-8 h-4 rounded-full bg-gray-600 transition-colors duration-300 focus:outline-none">
-        <span class="text-[10px] font-bold uppercase" id="online-status-text">ON</span>
-      </label>
-      <button id="logout-btn" onclick="logoutFromPOS()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 text-xs rounded-full font-bold shadow-md transition transform hover:scale-105 active:scale-95 hidden">
+      <button id="logout-btn" onclick="logoutFromPOS()" class="bg-red-600 hover:bg-red-700 text-white rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95 hidden" style="padding: 5px 14px; font-size: 12px; white-space: nowrap; width: auto; min-width: 0;">
         LOGOUT
       </button>
     </div>
@@ -128,6 +258,28 @@
           <button id="mobile-checkout-btn" onclick="openMobileCheckout()" class="w-full bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] font-black py-3 rounded-xl mt-4 shadow-lg uppercase tracking-widest text-sm transition">Complete Order</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Upload Menu Modal -->
+  <div id="upload-menu-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 z-[65]">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+      <div class="border-b pb-4">
+        <h3 class="text-lg font-black text-[#800000] uppercase tracking-tighter">Upload Menu from Excel</h3>
+        <p class="text-xs text-gray-500">Upload an Excel/CSV file to populate the restaurant menu</p>
+      </div>
+      <form id="upload-menu-form" enctype="multipart/form-data" class="space-y-4">
+        <div>
+          <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">Select Excel/CSV File</label>
+          <input type="file" id="menu-file" accept=".xlsx,.csv,.xls" required class="w-full border-2 border-gray-200 p-3 rounded-lg text-sm bg-white outline-none focus:border-[#D4AF37]">
+          <p class="text-[10px] text-gray-500 mt-1">Column order expected: name, category, diet_type, price, tax_rate, image_url (optional)</p>
+        </div>
+        <div class="flex gap-3">
+          <button type="submit" onclick="processMenuUpload()" class="flex-1 bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] py-2.5 sm:py-3 rounded-xl text-sm font-black uppercase tracking-widest shadow-xl transition">Upload</button>
+          <button onclick="closeUploadModal()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 py-2.5 sm:py-3 rounded-xl font-bold uppercase text-[10px] transition">Cancel</button>
+        </div>
+      </form>
+      <div id="upload-status" class="pt-4 text-sm text-gray-500"></div>
     </div>
   </div>
 

@@ -24,3 +24,9 @@ Thumbs.db
 
 # Cache
 .cache/
+
+# Local admin dev workspace
+ADMIN_DEV/
+
+# Claude Code local session data
+.claude/

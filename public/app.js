@@ -5,13 +5,78 @@ let currentLogoUrl = '';
 let restaurantName = 'FoodOTG';
 let restaurantOnline = true;
 let authToken = null;  // Clear token - require login every time
+let isAdmin = false;   // Set from backend role after operator login
+
+// Search and filter state
+let currentSearch = '';
+let currentCategory = 'All';
+let currentDiet = 'All';
+let currentMinPrice = 0;
+let currentMaxPrice = Infinity;
 
 document.addEventListener('DOMContentLoaded', function() {
   // Always show operator auth modal - require login every time
   document.getElementById('operator-auth-modal').classList.remove('hidden');
   document.getElementById('logout-btn').classList.add('hidden');  // Hide logout until logged in
   loadRestaurantsList();
+  applyRolePermissions();  // Enable/disable logo upload / name edit based on admin role
+
+  // Add search input event listener
+  const searchInput = document.getElementById('search-input');
+  if (searchInput) {
+    searchInput.addEventListener('input', function(e) {
+      currentSearch = e.target.value || '';
+      updateClearSearchButton();
+      applyFilters();
+    });
+  }
 });
+
+function applyRolePermissions() {
+  const logoContainer = document.getElementById('restaurant-logo');
+  const nameElement = document.getElementById('restaurant-name');
+  const cameraBadge = document.getElementById('logo-camera-badge');
+
+  if (!logoContainer || !nameElement) return;
+
+  if (isAdmin) {
+    // Admin: clickable logo (opens logo manager). Name stays plain text.
+    logoContainer.style.cursor = 'pointer';
+    logoContainer.setAttribute('role', 'button');
+    logoContainer.tabIndex = 0;
+    nameElement.style.cursor = 'default';
+    nameElement.style.textDecoration = 'none';
+    // Camera hint only while no logo is set
+    if (cameraBadge) cameraBadge.classList.toggle('hidden', Boolean(currentLogoUrl));
+    logoContainer.onclick = openLogoManager;
+  } else {
+    // Non-admin: static logo and name
+    logoContainer.style.cursor = 'default';
+    logoContainer.removeAttribute('role');
+    logoContainer.tabIndex = -1;
+    nameElement.style.cursor = 'default';
+    nameElement.style.textDecoration = 'none';
+    cameraBadge?.classList.add('hidden');
+    logoContainer.onclick = null;
+  }
+}
+
+function updateClearSearchButton() {
+  const clearBtn = document.getElementById('clear-search-btn');
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', currentSearch === '');
+  }
+}
+
+function clearSearch() {
+  const searchInput = document.getElementById('search-input');
+  if (searchInput) {
+    searchInput.value = '';
+  }
+  currentSearch = '';
+  updateClearSearchButton();
+  applyFilters();
+}
 
 async function submitOperatorLogin(e) {
   e.preventDefault();
@@ -36,7 +101,10 @@ async function submitOperatorLogin(e) {
         authToken = data.token;
         localStorage.setItem('pos_auth_token', data.token);
       }
-      const billedBy = `${data.user.name} (${data.user.email})`;
+      // Set admin flag from backend role
+      isAdmin = data.user.role === 'admin';
+      applyRolePermissions();
+      const billedBy = data.user.name;  // Name only - no email shown
       localStorage.setItem('foodotg_billed_by', billedBy);
       const billedByField = document.getElementById('billed-by');
       if (billedByField) {
@@ -176,36 +244,49 @@ function checkAuthAndLoad() {
 
 function updateOnlineToggle(isOnline) {
   const toggle = document.getElementById('online-toggle');
-  const statusText = document.getElementById('online-status-text');
+  const toggleSwitch = document.getElementById('online-toggle-track');
+  const toggleKnob = toggleSwitch ? toggleSwitch.querySelector('.toggle-knob') : null;
+
   if (toggle) toggle.checked = isOnline;
-  if (statusText) {
-    statusText.textContent = isOnline ? 'ON' : 'OFF';
-    statusText.className = isOnline ? 'text-[10px] font-bold uppercase text-[#F3E5AB]' : 'text-[10px] font-bold uppercase text-red-400';
+  if (toggleSwitch) {
+    toggleSwitch.classList.toggle('on', isOnline);
+    if (isOnline) {
+      toggleSwitch.style.backgroundColor = '#16a34a';
+    } else {
+      toggleSwitch.style.backgroundColor = '#dc2626';
+    }
+    if (toggleKnob) {
+      toggleKnob.style.transform = isOnline ? 'translateX(0)' : 'translateX(42px)';
+    }
   }
 }
 
 async function toggleRestaurantStatus(isOnline) {
-  document.getElementById('online-toggle').disabled = true;
+  const toggle = document.getElementById('online-toggle');
   updateOnlineToggle(isOnline);
 
   try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
     const res = await fetch('/pos/api/restaurant/status', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ is_online: isOnline })
     });
     const data = await res.json();
 
-    if (!data.success) {
-      alert('Failed to update restaurant status');
-      document.getElementById('online-toggle').disabled = false;
-      updateOnlineToggle(!isOnline);
+    if (!res.ok || !data.success) {
+      console.error('Status update failed:', res.status, data);
+      alert(data.error || 'Failed to update restaurant status');
+      updateOnlineToggle(!isOnline);  // revert knob to actual state
+      if (toggle) toggle.checked = !isOnline;
     }
   } catch (e) {
     console.error('Error updating status:', e);
     alert('Network error updating status');
-    document.getElementById('online-toggle').disabled = false;
     updateOnlineToggle(!isOnline);
+    if (toggle) toggle.checked = !isOnline;
   }
 }
 
@@ -258,11 +339,122 @@ function renderMenu(items) {
 }
 
 function filterCategory(category) {
-  if (category === 'All') {
-    renderMenu(menuData);
-  } else {
-    renderMenu(menuData.filter(i => i.category === category));
+  currentCategory = category;
+  applyFilters();
+}
+
+function applyFilters() {
+  // Update active button states
+  updateActiveFilterButtons();
+
+  // Filter menu items based on all criteria
+  const filtered = menuData.filter(item => {
+    // Search filter
+    const matchesSearch = currentSearch === '' ||
+      item.name.toLowerCase().includes(currentSearch.toLowerCase());
+
+    // Category filter
+    const matchesCategory = currentCategory === 'All' || item.category === currentCategory;
+
+    // Diet type filter
+    const matchesDiet = currentDiet === 'All' || item.diet_type === currentDiet;
+
+    // Price range filter
+    const price = item.price || 0;
+    const matchesPrice = price >= currentMinPrice && price <= currentMaxPrice;
+
+    return matchesSearch && matchesCategory && matchesDiet && matchesPrice;
+  });
+
+  renderMenuWithFilters(filtered);
+}
+
+function updateActiveFilterButtons() {
+  // Update category buttons
+  document.querySelectorAll('.cat-btn').forEach(btn => {
+    const isCategory = btn.dataset.category;
+    if (isCategory) {
+      if (currentCategory === isCategory) {
+        btn.classList.add('bg-[#800000]', 'text-[#D4AF37]');
+        btn.classList.remove('bg-white', 'text-[#800000]');
+      } else {
+        btn.classList.add('bg-white', 'text-[#800000]');
+        btn.classList.remove('bg-[#800000]', 'text-[#D4AF37]');
+      }
+    }
+  });
+}
+
+function filterBySearch() {
+  const searchInput = document.getElementById('search-input');
+  if (searchInput) {
+    currentSearch = searchInput.value || '';
+    applyFilters();
   }
+}
+
+function filterByDiet(dietType) {
+  currentDiet = dietType;
+  applyFilters();
+}
+
+function filterByPriceRange(minPrice, maxPrice) {
+  currentMinPrice = minPrice || 0;
+  currentMaxPrice = maxPrice || Infinity;
+  applyFilters();
+}
+
+function renderMenuWithFilters(filteredItems) {
+  const menuContainer = document.getElementById('menu');
+  menuContainer.innerHTML = '';
+
+  if (!filteredItems || filteredItems.length === 0) {
+    menuContainer.innerHTML = `
+      <div class="col-span-full text-center py-8">
+        <p class="text-gray-500">No items found matching your criteria</p>
+      </div>
+    `;
+    return;
+  }
+
+  filteredItems.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col justify-between group transform hover:-translate-y-1';
+
+    const imageUrl = item.image_url || 'https://via.placeholder.com/300x160?text=FoodOTG';
+    const taxRate = item.tax_rate || 5;
+
+    card.innerHTML = `
+      <div>
+        <div class="h-44 w-full overflow-hidden bg-gray-50 relative">
+          <img src="${imageUrl}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-110 transition duration-500">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+          <span class="absolute top-3 right-3 text-[9px] bg-[#800000] text-[#D4AF37] font-black px-2 py-1 rounded shadow-lg uppercase tracking-tighter border border-[#D4AF37]/30">
+            GST ${taxRate}%
+          </span>
+        </div>
+        <div class="p-4">
+          <div class="flex justify-between items-start gap-2 mb-2">
+            <h3 class="font-black text-gray-800 text-lg leading-tight uppercase tracking-tighter">${item.name}</h3>
+            ${getDietBadge(item.diet_type)}
+          </div>
+          <p class="text-[10px] text-[#800000] font-bold uppercase tracking-widest opacity-60">${item.category}</p>
+        </div>
+      </div>
+      <div class="p-4 pt-0 flex justify-between items-center mt-2">
+        <span class="text-[#800000] font-black text-xl tracking-tighter">₹${item.price.toFixed(2)}</span>
+        <button onclick="addToCart(${item.id})" class="bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] text-[10px] font-black px-4 py-2 rounded-lg transition shadow-md uppercase tracking-widest">
+          + Add Item
+        </button>
+      </div>
+    `;
+    menuContainer.appendChild(card);
+  });
+}
+
+function updateFilterCount() {
+  // Could add a filter count indicator in the UI
+  // For now, this can be extended to show active filter summary
 }
 
 function addToCart(itemId) {
@@ -408,9 +600,12 @@ function saveItem(e) {
   const url = id ? `/pos/api/menu/${id}` : '/pos/api/menu';
   const method = id ? 'PUT' : 'POST';
 
+  const headers = { 'Content-Type': 'application/json' };
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
   fetch(url, {
     method: method,
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(payload)
   })
   .then(res => res.json())
@@ -514,18 +709,31 @@ function updateLogoPreview(url) {
   }
 }
 
+let renderedLogoUrl = null;
 function updateHeaderLogo(url) {
-  const logoEl = document.getElementById('restaurant-logo');
-  logoEl.innerHTML = '';
+  // Render logo into #logo-frame only — never touch the camera badge
+  const frame = document.getElementById('logo-frame');
+  if (!frame) return;
+  frame.innerHTML = '';
   if (url) {
+    // Cache-bust only when the logo URL actually changed, so re-uploads show instantly
+    const src = (url === renderedLogoUrl) ? url : url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+    renderedLogoUrl = url;
     const img = document.createElement('img');
-    img.src = url;
+    img.src = src;
+    img.alt = 'Restaurant logo';
     img.className = 'w-full h-full object-cover';
-    logoEl.appendChild(img);
+    img.onerror = () => {
+      frame.innerHTML = '<span class="text-[#D4AF37] text-xl font-bold">F</span>';
+    };
+    frame.appendChild(img);
   } else {
-    logoEl.className = 'w-12 h-12 rounded-full bg-gray-600 flex items-center justify-center';
-    logoEl.innerHTML = '<span class="text-white text-xl font-bold">R</span>';
+    renderedLogoUrl = null;
+    frame.innerHTML = '<span class="text-[#D4AF37] text-xl font-bold">F</span>';
   }
+  // Sync camera hint with logo presence (admins only see it when no logo exists)
+  const badge = document.getElementById('logo-camera-badge');
+  if (badge) badge.classList.toggle('hidden', isAdmin ? Boolean(url) : true);
 }
 
 document.getElementById('image-file').addEventListener('change', function(e) {
@@ -579,10 +787,67 @@ document.getElementById('logo-upload-input').addEventListener('change', function
   });
 });
 
+function closeUploadModal() {
+  document.getElementById('upload-menu-modal').classList.add('hidden');
+  document.getElementById('upload-menu-form').reset();
+  document.getElementById('upload-status').innerHTML = '';
+}
+
+function openUploadModal() {
+  document.getElementById('upload-menu-modal').classList.remove('hidden');
+}
+
+function processMenuUpload() {
+  const file = document.getElementById('menu-file').files[0];
+  if (!file) {
+    alert('Please select a file');
+    return;
+  }
+
+  const allowedTypes = ['.xlsx', '.xls', '.csv'];
+  const fileExt = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+  if (!allowedTypes.includes(fileExt)) {
+    alert('Please upload a valid Excel (.xlsx, .xls) or CSV file');
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert('File size must be less than 5MB');
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append('menuFile', file);
+
+  fetch('/pos/api/upload-menu', {
+    method: 'POST',
+    body: formData
+  })
+  .then(res => res.json())
+  .then(data => {
+    document.getElementById('upload-status').innerHTML = '';
+    if (data.success) {
+      document.getElementById('upload-status').innerHTML = '<span class="text-green-600">✓ ' + data.message + '</span>';
+      setTimeout(() => {
+        closeUploadModal();
+        checkAuthAndLoad();
+      }, 2000);
+    } else {
+      document.getElementById('upload-status').innerHTML = '<span class="text-red-600">✗ ' + (data.error || 'Upload failed') + '</span>';
+    }
+  })
+  .catch(err => {
+    document.getElementById('upload-status').innerHTML = '<span class="text-red-600">✗ Network error</span>';
+    console.error('Menu upload error:', err);
+  });
+}
+
 function processOrder() {
   const totalStr = document.getElementById('modal-total').innerText.replace('₹', '');
   const total = parseFloat(totalStr);
   const paymentMethod = document.getElementById('payment-method').value;
+  // Attach the logged-in operator's name so admin sees who billed, not a generic 'Admin'
+  const billedBy = localStorage.getItem('foodotg_billed_by') || 'Unknown';
 
   const headers = { 'Content-Type': 'application/json' };
   if (authToken) {
@@ -592,7 +857,7 @@ function processOrder() {
   fetch('/pos/api/orders', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ total, paymentMethod })
+    body: JSON.stringify({ total, paymentMethod, billedBy })
   })
   .then(res => res.json())
   .then(data => {
