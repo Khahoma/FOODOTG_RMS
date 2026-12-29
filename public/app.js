@@ -4,7 +4,8 @@ let currentImageUrl = '';
 let currentLogoUrl = '';
 let restaurantName = 'FoodOTG';
 let restaurantOnline = true;
-let authToken = null;  // Clear token - require login every time
+// Restore token from localStorage (requires login every time session is closed)
+let authToken = localStorage.getItem('pos_auth_token') || null;
 let isAdmin = false;   // Set from backend role after operator login
 
 // Search and filter state
@@ -15,9 +16,14 @@ let currentMinPrice = 0;
 let currentMaxPrice = Infinity;
 
 document.addEventListener('DOMContentLoaded', function() {
-  // Always show operator auth modal - require login every time
-  document.getElementById('operator-auth-modal').classList.remove('hidden');
-  document.getElementById('logout-btn').classList.add('hidden');  // Hide logout until logged in
+  // Check if user is already logged in from localStorage
+  if (authToken) {
+    document.getElementById('operator-auth-modal').classList.add('hidden');
+    document.getElementById('logout-btn').classList.remove('hidden');
+  } else {
+    document.getElementById('operator-auth-modal').classList.remove('hidden');
+    document.getElementById('logout-btn').classList.add('hidden');
+  }
   loadRestaurantsList();
   applyRolePermissions();  // Enable/disable logo upload / name edit based on admin role
 
