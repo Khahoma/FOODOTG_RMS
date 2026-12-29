@@ -13,6 +13,26 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your_super_secret_key_change_this'
 
 app.use(express.json());
 app.use('/pos', express.static(path.join(__dirname, 'public')));
+
+// Admin authentication middleware for /admin/api/* routes
+function authenticateAdmin(req, res, next) {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader) {
+    return res.status(401).json({ error: 'Admin authentication required. Please login to continue.' });
+  }
+
+  const token = authHeader.split(' ')[1];
+  jwt.verify(token, JWT_SECRET, (err, decoded) => {
+    if (err) return res.status(403).json({ error: 'Invalid or expired admin token' });
+    if (decoded.role !== 'superadmin') {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+    req.adminUser = decoded;
+    next();
+  });
+}
+
+// Serve admin panel as static files
 app.use('/admin', express.static(path.join(__dirname, 'admin_public')));
 
 const publicMainDir = path.join(__dirname, 'public_main');
@@ -218,14 +238,14 @@ app.post('/admin/api/login', (req, res) => {
   });
 });
 
-app.get('/admin/api/restaurants', (req, res) => {
+app.get('/admin/api/restaurants', authenticateAdmin, (req, res) => {
   masterDb.all('SELECT id, restaurant_name, username, db_file_path, is_online FROM restaurants', [], (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json({ success: true, restaurants: rows });
   });
 });
 
-app.post('/admin/api/restaurants', async (req, res) => {
+app.post('/admin/api/restaurants', authenticateAdmin, async (req, res) => {
   const { restaurant_name, username, password } = req.body;
   if (!restaurant_name || !username || !password) {
     return res.status(400).json({ error: 'All fields are required' });
@@ -248,7 +268,7 @@ app.post('/admin/api/restaurants', async (req, res) => {
   }
 });
 
-app.delete('/admin/api/restaurants/:id', (req, res) => {
+app.delete('/admin/api/restaurants/:id', authenticateAdmin, (req, res) => {
   const id = req.params.id;
   masterDb.get('SELECT db_file_path FROM restaurants WHERE id = ?', [id], (err, row) => {
     if (row && row.db_file_path && row.db_file_path !== 'FoodOTG.db') {
@@ -266,7 +286,7 @@ app.delete('/admin/api/restaurants/:id', (req, res) => {
   });
 });
 
-app.get('/admin/api/restaurant/:id/menu', (req, res) => {
+app.get('/admin/api/restaurant/:id/menu', authenticateAdmin, (req, res) => {
   const restId = req.params.id;
   masterDb.get('SELECT db_file_path FROM restaurants WHERE id = ?', [restId], (err, row) => {
     if (!row) return res.status(404).json({ error: 'Restaurant not found' });
@@ -278,7 +298,7 @@ app.get('/admin/api/restaurant/:id/menu', (req, res) => {
   });
 });
 
-app.post('/admin/api/restaurant/:id/menu', (req, res) => {
+app.post('/admin/api/restaurant/:id/menu', authenticateAdmin, (req, res) => {
   const restId = req.params.id;
   const { name, category, price, tax_rate, diet_type, image_url } = req.body;
   masterDb.get('SELECT db_file_path FROM restaurants WHERE id = ?', [restId], (err, row) => {
@@ -298,7 +318,7 @@ app.post('/admin/api/restaurant/:id/menu', (req, res) => {
   });
 });
 
-app.get('/admin/api/restaurant/:id/operators', (req, res) => {
+app.get('/admin/api/restaurant/:id/operators', authenticateAdmin, (req, res) => {
   const restId = req.params.id;
   masterDb.get('SELECT db_file_path FROM restaurants WHERE id = ?', [restId], (err, row) => {
     if (!row) return res.status(404).json({ error: 'Restaurant not found' });
@@ -310,7 +330,7 @@ app.get('/admin/api/restaurant/:id/operators', (req, res) => {
   });
 });
 
-app.post('/admin/api/restaurant/:id/operators/:opId/approve', (req, res) => {
+app.post('/admin/api/restaurant/:id/operators/:opId/approve', authenticateAdmin, (req, res) => {
   const { id, opId } = req.params;
   masterDb.get('SELECT db_file_path FROM restaurants WHERE id = ?', [id], (err, row) => {
     if (!row) return res.status(404).json({ error: 'Restaurant not found' });
@@ -322,7 +342,7 @@ app.post('/admin/api/restaurant/:id/operators/:opId/approve', (req, res) => {
   });
 });
 
-app.delete('/admin/api/restaurant/:id/operators/:opId', (req, res) => {
+app.delete('/admin/api/restaurant/:id/operators/:opId', authenticateAdmin, (req, res) => {
   const { id, opId } = req.params;
   masterDb.get('SELECT db_file_path FROM restaurants WHERE id = ?', [id], (err, row) => {
     if (!row) return res.status(404).json({ error: 'Restaurant not found' });
@@ -334,7 +354,7 @@ app.delete('/admin/api/restaurant/:id/operators/:opId', (req, res) => {
   });
 });
 
-app.get('/admin/api/restaurant/:id/sales', (req, res) => {
+app.get('/admin/api/restaurant/:id/sales', authenticateAdmin, (req, res) => {
   const restId = req.params.id;
   masterDb.get('SELECT db_file_path FROM restaurants WHERE id = ?', [restId], (err, row) => {
     if (err || !row) return res.status(404).json({ error: 'Restaurant not found' });
@@ -365,7 +385,7 @@ app.get('/admin/api/restaurant/:id/sales', (req, res) => {
   });
 });
 
-app.put('/admin/api/restaurants/:id', async (req, res) => {
+app.put('/admin/api/restaurants/:id', authenticateAdmin, async (req, res) => {
   const restId = req.params.id;
   const { restaurant_name, username, password } = req.body;
 
