@@ -657,8 +657,12 @@ function confirmCroppedImage() {
   const formData = new FormData();
   formData.append('image', pendingImageFile);
 
+  const uploadHeaders = {};
+  if (authToken) uploadHeaders['Authorization'] = `Bearer ${authToken}`;
+
   fetch('/pos/api/upload', {
     method: 'POST',
+    headers: uploadHeaders,
     body: formData
   })
   .then(res => res.json())
@@ -760,17 +764,24 @@ document.getElementById('logo-upload-input').addEventListener('change', function
   const formData = new FormData();
   formData.append('image', this.files[0]);
 
+  const logoUploadHeaders = {};
+  if (authToken) logoUploadHeaders['Authorization'] = `Bearer ${authToken}`;
+
   fetch('/pos/api/upload', {
     method: 'POST',
+    headers: logoUploadHeaders,
     body: formData
   })
   .then(res => res.json())
   .then(data => {
     if (data.success) {
       const url = data.imageUrl;
+      const logoSaveHeaders = { 'Content-Type': 'application/json' };
+      if (authToken) logoSaveHeaders['Authorization'] = `Bearer ${authToken}`;
+      
       fetch('/pos/api/restaurant/logo', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: logoSaveHeaders,
         body: JSON.stringify({ logo_url: url })
       })
       .then(res => res.json())
@@ -819,8 +830,12 @@ function processMenuUpload() {
   const formData = new FormData();
   formData.append('menuFile', file);
 
+  const menuUploadHeaders = {};
+  if (authToken) menuUploadHeaders['Authorization'] = `Bearer ${authToken}`;
+
   fetch('/pos/api/upload-menu', {
     method: 'POST',
+    headers: menuUploadHeaders,
     body: formData
   })
   .then(res => res.json())
