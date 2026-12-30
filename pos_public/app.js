@@ -636,10 +636,18 @@ function saveItem(e) {
     body: JSON.stringify(payload)
   })
   .then(res => res.json())
-  .then(() => {
+  .then(data => {
+    if (!data.success) {
+      alert(data.error || 'Failed to save item');
+      return;
+    }
     checkAuthAndLoad();
     clearForm();
     closeManageModal();
+  })
+  .catch(err => {
+    console.error('Save error:', err);
+    alert('Network error saving item');
   });
 }
 
@@ -801,27 +809,39 @@ document.getElementById('logo-upload-input').addEventListener('change', function
   })
   .then(res => res.json())
   .then(data => {
-    if (data.success) {
-      const url = data.imageUrl;
-      const logoSaveHeaders = { 'Content-Type': 'application/json' };
-      if (authToken) logoSaveHeaders['Authorization'] = `Bearer ${authToken}`;
-      
-      fetch('/pos/api/restaurant/logo', {
-        method: 'POST',
-        headers: logoSaveHeaders,
-        body: JSON.stringify({ logo_url: url })
-      })
-      .then(res => res.json())
-      .then(resp => {
-        if (resp.success) {
-          currentLogoUrl = url;
-          updateLogoPreview(url);
-          updateHeaderLogo(url);
-          closeLogoManager();
-          alert('Restaurant logo updated successfully!');
-        }
-      });
+    if (!data.success) {
+      alert(data.error || 'Image upload failed');
+      return;
     }
+    const url = data.imageUrl;
+    const logoSaveHeaders = { 'Content-Type': 'application/json' };
+    if (authToken) logoSaveHeaders['Authorization'] = `Bearer ${authToken}`;
+
+    fetch('/pos/api/restaurant/logo', {
+      method: 'POST',
+      headers: logoSaveHeaders,
+      body: JSON.stringify({ logo_url: url })
+    })
+    .then(res => res.json())
+    .then(resp => {
+      if (!resp.success) {
+        alert(resp.error || 'Failed to save logo');
+        return;
+      }
+      currentLogoUrl = url;
+      updateLogoPreview(url);
+      updateHeaderLogo(url);
+      closeLogoManager();
+      alert('Restaurant logo updated successfully!');
+    })
+    .catch(err => {
+      console.error('Logo save error:', err);
+      alert('Network error saving logo');
+    });
+  })
+  .catch(err => {
+    console.error('Image upload error:', err);
+    alert('Network error uploading image');
   });
 });
 
