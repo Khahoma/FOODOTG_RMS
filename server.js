@@ -366,7 +366,7 @@ app.post('/pos/api/login', (req, res) => {
 
 app.post('/pos/api/upload', authenticateAndRouteDb, upload.single('image'), (req, res) => {
   if (!req.file) return res.status(400).json({ success: false, error: 'No file uploaded' });
-  res.json({ success: true, imageUrl: `/pos/uploads/${req.file.filename}` });
+  res.json({ success: true, imageUrl: `/uploads/${req.file.filename}` });
 });
 
 app.post('/pos/api/upload-menu', authenticateAndRouteDb, upload.single('menuFile'), (req, res) => {
