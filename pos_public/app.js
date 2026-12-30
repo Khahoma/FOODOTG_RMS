@@ -323,11 +323,11 @@ async function toggleRestaurantStatus(isOnline) {
 
 function getDietBadge(dietType) {
   if (dietType === 'NonVeg') {
-    return '<span class="inline-flex items-center border border-red-600 bg-red-50 text-red-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1"><span class="w-2 h-2 rounded-full bg-red-600"></span> Non-Veg</span>';
+    return '<div class="diet-badge-container min-w-0"><span class="inline-flex items-center border border-red-600 bg-red-50 text-red-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1 whitespace-nowrap min-w-max"><span class="w-2 h-2 rounded-full bg-red-600"></span> Non-Veg</span></div>';
   } else if (dietType === 'Sathvik') {
-    return '<span class="inline-flex items-center border border-amber-500 bg-amber-50 text-amber-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Sathvik</span>';
+    return '<div class="diet-badge-container min-w-0"><span class="inline-flex items-center border border-amber-500 bg-amber-50 text-amber-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1 whitespace-nowrap min-w-max"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Sathvik</span></div>';
   }
-  return '<span class="inline-flex items-center border border-green-600 bg-green-50 text-green-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1"><span class="w-2 h-2 rounded-full bg-green-600"></span> Veg</span>';
+  return '<div class="diet-badge-container min-w-0"><span class="inline-flex items-center border border-green-600 bg-green-50 text-green-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1 whitespace-nowrap min-w-max"><span class="w-2 h-2 rounded-full bg-green-600"></span> Veg</span></div>';
 }
 
 function renderMenu(items) {
@@ -351,9 +351,9 @@ function renderMenu(items) {
           </span>
         </div>
         <div class="p-2.5 sm:p-4">
-          <div class="flex justify-between items-start gap-1 sm:gap-2 mb-1 sm:mb-2">
-            <h3 class="font-black text-gray-800 text-xs sm:text-base lg:text-lg leading-tight uppercase tracking-tighter truncate">${item.name}</h3>
-            ${getDietBadge(item.diet_type)}
+          <div class="flex flex-col sm:flex-row sm:gap-2 items-start mb-1 sm:mb-2 min-w-0">
+            <h3 class="menu-item-title font-black text-gray-800 text-xs sm:text-base lg:text-lg leading-tight uppercase tracking-tighter flex w-full sm:flex-1 min-w-0">${item.name}</h3>
+            <div class="mt-1 sm:mt-0">${getDietBadge(item.diet_type)}</div>
           </div>
           <p class="text-[8px] sm:text-[10px] text-[#800000] font-bold uppercase tracking-widest opacity-60 truncate">${item.category}</p>
         </div>
@@ -465,9 +465,9 @@ function renderMenuWithFilters(filteredItems) {
           </span>
         </div>
         <div class="p-2.5 sm:p-4">
-          <div class="flex justify-between items-start gap-1 sm:gap-2 mb-1 sm:mb-2">
-            <h3 class="font-black text-gray-800 text-xs sm:text-base lg:text-lg leading-tight uppercase tracking-tighter truncate">${item.name}</h3>
-            ${getDietBadge(item.diet_type)}
+          <div class="flex flex-col sm:flex-row sm:gap-2 items-start mb-1 sm:mb-2 min-w-0">
+            <h3 class="menu-item-title font-black text-gray-800 text-xs sm:text-base lg:text-lg leading-tight uppercase tracking-tighter flex w-full sm:flex-1 min-w-0">${item.name}</h3>
+            <div class="mt-1 sm:mt-0">${getDietBadge(item.diet_type)}</div>
           </div>
           <p class="text-[8px] sm:text-[10px] text-[#800000] font-bold uppercase tracking-widest opacity-60 truncate">${item.category}</p>
         </div>
@@ -550,7 +550,7 @@ function updateCartUI() {
     row.className = 'flex items-center justify-between bg-white p-3 sm:p-4 rounded-xl border-2 border-gray-50 text-xs sm:text-sm shadow-sm hover:border-[#F3E5AB] transition';
     row.innerHTML = `
       <div class="flex-1 min-w-0">
-        <div class="font-black text-gray-800 uppercase tracking-tighter truncate">${item.name}</div>
+        <div class="font-black text-gray-800 uppercase tracking-tighter whitespace-normal break-words leading-tight">${item.name}</div>
         <div class="text-[9px] sm:text-[10px] text-gray-400 font-bold uppercase tracking-tight">₹${item.price.toFixed(2)} | GST ${itemTaxRate}%</div>
       </div>
       <div class="flex items-center gap-2 sm:gap-3 bg-gray-50 p-1 rounded-lg flex-shrink-0">
@@ -1041,7 +1041,7 @@ function updateMobileCartUI() {
     row.className = 'flex items-center justify-between bg-white p-2.5 sm:p-3 rounded-xl border-2 border-gray-50 text-xs sm:text-sm shadow-sm';
     row.innerHTML = `
       <div class="flex-1 min-w-0">
-        <div class="font-black text-gray-800 uppercase tracking-tighter text-[11px] sm:text-xs truncate">${item.name}</div>
+        <div class="font-black text-gray-800 uppercase tracking-tighter text-[11px] sm:text-xs whitespace-normal break-words leading-tight">${item.name}</div>
         <div class="text-[9px] sm:text-[10px] text-gray-400 font-bold uppercase tracking-tight">₹${item.price.toFixed(2)}</div>
       </div>
       <div class="flex items-center gap-1.5 sm:gap-2 bg-gray-50 p-1 rounded-lg flex-shrink-0">

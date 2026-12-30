@@ -27,6 +27,11 @@
     html, body { overflow-x: clip; }
     img, video, canvas, svg { max-width: 100%; height: auto; }
 
+    /* Menu cards - ensure proper text wrapping and prevent overflow */
+    #menu > div { min-width: 0; }
+    .menu-item-title { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; line-height: 1.3; }
+    .diet-badge-container { min-width: 0; flex-shrink: 0; }
+
     /* Search input pill style - semi-transparent */
     .search-input {
       background-color: rgba(255, 255, 255, 0.12);
@@ -141,7 +146,7 @@
         <!-- Camera hint: visible only for admins while no logo is set (via updateLogoBadge) -->
         <div id="logo-camera-badge" class="hidden absolute -bottom-0.5 -right-0.5 sm:-bottom-1 -right-1 bg-[#D4AF37] text-[#4A0000] text-[8px] sm:text-[10px] w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 border-[#800000] flex items-center justify-center" title="Add logo">📷</div>
       </div>
-      <h1 id="restaurant-name" class="text-sm sm:text-xl font-black tracking-tighter text-[#D4AF37] uppercase truncate whitespace-nowrap cursor-default select-none max-w-24 sm:max-w-32 md:max-w-40">Loading...</h1>
+      <h1 id="restaurant-name" class="text-sm sm:text-xl font-black tracking-tighter text-[#D4AF37] uppercase whitespace-normal break-words cursor-default select-none">Loading...</h1>
     </div>
 
     <!-- Centered transparent pill search bar (mobile-friendly) -->

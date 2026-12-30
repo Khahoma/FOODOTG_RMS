@@ -1,0 +1,10 @@
+name,category,price,tax_rate,diet_type,image_url
+Test Item,Starters,100,5,Veg,/uploads/Burger.jpg
+Margherita Pizza,Mains,299,5,Veg,/uploads/PIZZA.jpg
+Caesar Salad,Starters,149,5,Sathvik,/uploads/Salad.jpg
+French Fries,Mains,99,5,Veg,/uploads/French_fries.jpg
+Iced Tea,Drinks,79,5,Veg,/uploads/Ice_Tea.jpg
+Veggie Burger,Mains,189,5,Veg,/uploads/Burger.jpg
+Chicken Tenders,Mains,249,5,NonVeg,/uploads/Donne_Biryani.jpg
+Onion Rings,Starters,89,5,Veg,/uploads/PIZZA.jpg
+Cola,Drinks,65,5,Veg,/uploads/Ice_Tea.jpg
