@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FoodOTG POS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --foodotg-red: #800000;
+      --foodotg-deep-red: #4A0000;
+      --foodotg-gold: #D4AF37;
+      --foodotg-light-gold: #F3E5AB;
+      --toggle-green: #22c55e;
+      --toggle-red: #ef4444;
+    }
+    .bg-foodotg-red { background-color: var(--foodotg-red); }
+    .text-foodotg-red { color: var(--foodotg-red); }
+    .border-foodotg-red { border-color: var(--foodotg-red); }
+    .bg-foodotg-gold { background-color: var(--foodotg-gold); }
+    .text-foodotg-gold { color: var(--foodotg-gold); }
+    .border-foodotg-gold { border-color: var(--foodotg-gold); }
+    .hover-bg-foodotg-deep-red:hover { background-color: var(--foodotg-deep-red); }
+
+    /* Global responsive resets */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { overflow-x: clip; }
+    img, video, canvas, svg { max-width: 100%; height: auto; }
+
+    /* Search input pill style - semi-transparent */
+    .search-input {
+      background-color: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 50px;
+      padding: 6px 14px 6px 34px;
+      height: auto;
+      min-height: 2.5rem;
+      transition: all 0.2s ease;
+      color: #ffffff;
+    }
+
+    .search-input::placeholder {
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: #800000;
+      box-shadow: 0 0 0 3px rgba(128, 0, 0, 0.1);
+    }
+
+    /* Magnifying glass icon */
+    .search-icon {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    /* Toggle switch styles - sliding knob, responsive */
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 56px;
+      height: 24px;
+      background-color: #dc2626;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch:hover {
+      background-color: #ef4444;
+    }
+
+    .toggle-switch.on {
+      background-color: #16a34a;
+    }
+
+    .toggle-knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      background-color: white;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      transition: transform 0.25s ease;
+    }
+
+    .toggle-switch.on .toggle-knob {
+      transform: translateX(32px);
+    }
+
+    @media (min-width: 1024px) {
+      .toggle-switch { width: 68px; height: 26px; }
+      .toggle-knob { width: 22px; height: 22px; }
+      .toggle-switch.on .toggle-knob { transform: translateX(42px); }
+      .toggle-label.on { left: 14px; }
+      .toggle-label.off { left: 40px; }
+    }
+
+    .toggle-label {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 10px;
+      font-weight: bold;
+      color: white;
+      white-space: nowrap;
+      letter-spacing: 0.05em;
+    }
+
+    /* When ON: knob slides right, "ON" text sits in the left empty space */
+    .toggle-label.on {
+      left: 10px;
+    }
+
+    /* When OFF: knob sits left, "OFF" text sits in the right empty space */
+    .toggle-label.off {
+      left: 30px;
+    }
+  </style>
+
+  <!-- Header scoped overrides keep buttons compact without breaking flex layout -->
+  <style>
+    .pos-header button { width: auto; min-width: 0; }
+  </style>
+</head>
+<body class="bg-[#F9F7F2] font-sans h-screen flex flex-col">
+  <!-- Restaurant Logo/Header Section -->
+  <!-- Single-row header: left logo + name, centered search, right 2x2 action block -->
+  <header id="pos-header" class="bg-[#800000] text-white shadow-lg border-b-4 border-[#D4AF37] flex items-center justify-between flex-wrap gap-2 sm:gap-3 px-2.5 py-2 sm:px-4 sm:py-2.5 lg:px-6 lg:py-3">
+    <!-- Left: logo + restaurant name (name only, no tagline) -->
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div id="restaurant-logo" class="flex-shrink-0 relative cursor-pointer select-none" style="width: 44px; height: 44px;" title="Change logo" onclick="isAdmin ? openLogoManager() : null">
+        <div id="logo-frame" class="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-[#D4AF37] bg-[#4A0000] shadow-inner flex items-center justify-center">
+          <span class="text-[#D4AF37] text-lg sm:text-xl font-bold">F</span>
+        </div>
+        <!-- Camera hint: visible only for admins while no logo is set (via updateLogoBadge) -->
+        <div id="logo-camera-badge" class="hidden absolute -bottom-0.5 -right-0.5 sm:-bottom-1 -right-1 bg-[#D4AF37] text-[#4A0000] text-[8px] sm:text-[10px] w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 border-[#800000] flex items-center justify-center" title="Add logo">📷</div>
+      </div>
+      <h1 id="restaurant-name" class="text-sm sm:text-xl font-black tracking-tighter text-[#D4AF37] uppercase truncate whitespace-nowrap cursor-default select-none max-w-24 sm:max-w-32 md:max-w-40">Loading...</h1>
+    </div>
+
+    <!-- Centered transparent pill search bar (mobile-friendly) -->
+    <div class="flex-1 flex justify-center items-center px-2 sm:px-0">
+      <div class="relative w-full max-w-xs sm:max-w-sm md:max-w-md">
+        <div class="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none">
+          <svg class="h-3.5 w-3.5 sm:h-4 sm:w-4" style="color: rgba(255,255,255,0.7);" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.1 6.65a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <input type="text" id="search-input" placeholder="Search items..." class="search-input w-full pl-8 sm:pl-10 pr-2 text-xs sm:text-sm rounded-full">
+        <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-xs leading-none px-1" style="color: rgba(255,255,255,0.6);" title="Clear search">&times;</button>
+      </div>
+    </div>
+
+    <!-- Right side: compact action grid (hidden on mobile, visible on md+) -->
+    <div class="hidden md:flex flex-shrink-0 gap-2 sm:gap-3 items-center">
+      <!-- Row 1: Upload Menu | ONLINE/OFFLINE toggle -->
+      <button id="upload-menu-btn" onclick="openUploadModal()" class="bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm whitespace-nowrap min-w-[80px] sm:min-w-[90px] md:min-w-[100px]">
+        Upload
+      </button>
+      <div class="relative flex-shrink-0">
+        <input type="checkbox" id="online-toggle" checked onchange="toggleRestaurantStatus(this.checked)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" style="margin:0;">
+        <div class="toggle-switch on" id="online-toggle-track">
+          <div class="toggle-knob"></div>
+          <span class="toggle-label toggle-label-on">ON</span>
+          <span class="toggle-label toggle-label-off">OFF</span>
+        </div>
+      </div>
+
+      <!-- Row 2: MANAGE MENU | LOGOUT -->
+      <button onclick="openManageModal()" class="bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95 px-2.5 sm:px-3 py-1 sm:py-1.5 text-[9px] sm:text-xs whitespace-nowrap min-w-[70px] sm:min-w-[80px] md:min-w-[90px]">
+        ⚙ Menu
+      </button>
+      <button id="logout-btn" onclick="logoutFromPOS()" class="bg-red-600 hover:bg-red-700 text-white rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95 hidden px-2.5 sm:px-3 py-1.5 sm:py-2 text-[9px] sm:text-xs whitespace-nowrap min-w-[60px] sm:min-w-[70px]">
+        LOGOUT
+      </button>
+    </div>
+  </header>
+
+  <div class="flex flex-1 overflow-hidden">
+    <div class="flex-1 p-3 sm:p-4 md:p-6 overflow-y-auto">
+      <!-- Mobile Cart Toggle Button -->
+      <button id="mobile-cart-toggle" class="md:hidden fixed top-14 left-3 z-40 bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] w-9 h-9 sm:w-10 sm:h-10 rounded-full shadow-lg flex items-center justify-center transition-all text-lg sm:text-xl font-black" onclick="toggleMobileCart()">🛒</button>
+
+      <div class="flex gap-2 mb-6 sm:mb-8 overflow-x-auto pb-2 scrollbar-hide">
+        <button class="cat-btn bg-[#800000] text-[#D4AF37] px-3 py-1.5 sm:px-4 sm:py-2 rounded-full font-bold text-[10px] sm:text-xs uppercase tracking-wider shadow-md whitespace-nowrap border-2 border-[#D4AF37] min-w-[60px] sm:min-w-[70px]" onclick="filterCategory('All')">ALL</button>
+        <button class="cat-btn bg-white text-[#800000] px-3 py-1.5 sm:px-4 sm:py-2 rounded-full font-bold text-[10px] sm:text-xs uppercase tracking-wider shadow-sm hover:bg-[#F3E5AB] whitespace-nowrap transition border border-gray-200 min-w-[70px] sm:min-w-[80px]" onclick="filterCategory('Starters')">STARTERS</button>
+        <button class="cat-btn bg-white text-[#800000] px-3 py-1.5 sm:px-4 sm:py-2 rounded-full font-bold text-[10px] sm:text-xs uppercase tracking-wider shadow-sm hover:bg-[#F3E5AB] whitespace-nowrap transition border border-gray-200 min-w-[70px] sm:min-w-[80px]" onclick="filterCategory('Mains')">MAINS</button>
+        <button class="cat-btn bg-white text-[#800000] px-3 py-1.5 sm:px-4 sm:py-2 rounded-full font-bold text-[10px] sm:text-xs uppercase tracking-wider shadow-sm hover:bg-[#F3E5AB] whitespace-nowrap transition border border-gray-200 min-w-[70px] sm:min-w-[80px]" onclick="filterCategory('Drinks')">DRINKS</button>
+        <button class="cat-btn bg-white text-[#800000] px-3 py-1.5 sm:px-4 sm:py-2 rounded-full font-bold text-[10px] sm:text-xs uppercase tracking-wider shadow-sm hover:bg-[#F3E5AB] whitespace-nowrap transition border border-gray-200 min-w-[70px] sm:min-w-[80px]" onclick="filterCategory('Desserts')">DESSERTS</button>
+      </div>
+      <div id="menu" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 md:gap-4 lg:gap-5 xl:gap-6"></div>
+    </div>
+
+    <!-- Cart Sidebar - Hidden on mobile, visible on md+ -->
+    <div id="cart-sidebar" class="hidden md:block w-[280px] sm:w-[320px] md:w-[350px] lg:w-[400px] xl:w-[450px] bg-white border-l shadow-2xl flex flex-col justify-between">
+      <div class="p-4 sm:p-5 border-b bg-gray-50 flex justify-between items-center">
+        <h2 class="text-sm sm:text-xl font-black text-[#800000] uppercase tracking-tight">Current Order</h2>
+        <span id="order-count" class="bg-[#D4AF37] text-[#4A0000] text-[8px] sm:text-[10px] font-bold px-2 py-0.5 sm:px-2 py-1 rounded-full">0 ITEMS</span>
+      </div>
+
+      <div id="cart-items" class="flex-1 p-4 sm:p-5 overflow-y-auto space-y-3 bg-[#FFFEFA]">
+        <div class="flex flex-col items-center justify-center h-full opacity-30 grayscale">
+          <div class="w-14 h-14 sm:w-16 sm:h-16 border-4 border-dashed border-gray-300 rounded-full flex items-center justify-center text-3xl sm:text-4xl">🛒</div>
+          <p class="text-gray-500 text-center mt-3 sm:mt-4 font-bold uppercase text-[10px] sm:text-xs tracking-widest">Your cart is empty</p>
+        </div>
+      </div>
+
+      <div class="p-3 sm:p-4 lg:p-5 bg-white border-t-2 border-gray-100 shadow-[0_-10px_20px_rgba(0,0,0,0.02)] space-y-2.5 sm:space-y-3">
+        <div class="flex justify-between text-xs sm:text-sm font-medium text-gray-500">
+          <span>Subtotal</span>
+          <span id="subtotal" class="text-gray-800">₹0.00</span>
+        </div>
+        <div class="flex justify-between text-xs sm:text-sm font-medium text-gray-500">
+          <span>Tax (GST)</span>
+          <span id="tax" class="text-gray-800">₹0.00</span>
+        </div>
+        <div class="flex justify-between text-lg sm:text-xl lg:text-2xl font-black text-[#800000] pt-3 sm:pt-4 border-t border-dashed">
+          <span>TOTAL DUE</span>
+          <span id="total">₹0.00</span>
+        </div>
+
+        <button id="checkout-btn" onclick="openCheckout()" disabled class="w-full bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] font-black py-2.5 sm:py-3 lg:py-4 rounded-xl mt-4 sm:mt-5 disabled:opacity-30 disabled:grayscale transition shadow-lg transform active:scale-[0.98] uppercase tracking-widest text-xs sm:text-sm">
+          Complete Order
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Cart Overlay -->
+    <div id="mobile-cart-overlay" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[45] hidden md:hidden">
+      <div class="fixed right-0 top-0 h-full w-[280px] sm:w-[320px] md:w-[350px] bg-white shadow-2xl flex flex-col justify-between transform transition-transform duration-300" id="mobile-cart-content">
+        <div class="p-4 sm:p-5 border-b bg-gray-50 flex justify-between items-center">
+          <h2 class="text-base sm:text-xl font-black text-[#800000] uppercase tracking-tight">Current Order</h2>
+          <button onclick="closeMobileCart()" class="text-gray-600 hover:text-red-500 text-2xl sm:text-3xl font-bold leading-none">&times;</button>
+        </div>
+        <div id="cart-items-mobile" class="flex-1 p-4 sm:p-5 overflow-y-auto space-y-3 bg-[#FFFEFA]">
+          <div class="flex flex-col items-center justify-center h-full opacity-30 grayscale">
+            <div class="w-12 h-12 sm:w-14 sm:h-14 border-4 border-dashed border-gray-300 rounded-full flex items-center justify-center text-2xl sm:text-3xl">🛒</div>
+            <p class="text-gray-500 text-center mt-3 sm:mt-4 font-bold uppercase text-[10px] sm:text-xs tracking-widest">Your cart is empty</p>
+          </div>
+        </div>
+        <div class="p-3 sm:p-4 lg:p-5 bg-white border-t-2 border-gray-100 space-y-2.5 sm:space-y-3">
+          <div class="flex justify-between text-xs sm:text-sm font-medium text-gray-500">
+            <span>Subtotal</span>
+            <span id="mobile-subtotal" class="text-gray-800">₹0.00</span>
+          </div>
+          <div class="flex justify-between text-xs sm:text-sm font-medium text-gray-500">
+            <span>Tax (GST)</span>
+            <span id="mobile-tax" class="text-gray-800">₹0.00</span>
+          </div>
+          <div class="text-xl sm:text-2xl lg:text-3xl font-black text-[#800000] pt-3 sm:pt-4 border-t border-dashed">
+            <span>TOTAL: </span><span id="mobile-total">₹0.00</span>
+          </div>
+          <button id="mobile-checkout-btn" onclick="openMobileCheckout()" class="w-full bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] font-black py-2.5 sm:py-3 rounded-xl mt-3 sm:mt-4 shadow-lg uppercase tracking-widest text-xs sm:text-sm transition">Complete Order</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload Menu Modal -->
+  <div id="upload-menu-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 z-[65]">
+    <div class="bg-white rounded-2xl max-w-[92vw] sm:max-w-2xl w-full p-4 sm:p-6 lg:p-8 shadow-2xl space-y-4 sm:space-y-6 max-h-[90dvh] overflow-y-auto">
+      <div class="border-b pb-3 sm:pb-4">
+        <h3 class="text-base sm:text-lg font-black text-[#800000] uppercase tracking-tighter">Upload Menu from Excel</h3>
+        <p class="text-[10px] sm:text-xs text-gray-500">Upload an Excel/CSV file to populate the restaurant menu</p>
+      </div>
+      <form id="upload-menu-form" enctype="multipart/form-data" class="space-y-3 sm:space-y-4">
+        <div>
+          <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">Select Excel/CSV File</label>
+          <input type="file" id="menu-file" accept=".xlsx,.csv,.xls" required class="w-full border-2 border-gray-200 p-2.5 sm:p-3 rounded-lg text-xs sm:text-sm bg-white outline-none focus:border-[#D4AF37]">
+          <p class="text-[10px] text-gray-500 mt-1">Columns: name, category, diet_type, price, tax_rate, image_url (optional)</p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2 sm:gap-3">
+          <button type="submit" onclick="processMenuUpload()" class="w-full sm:flex-1 bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-black uppercase tracking-widest shadow-xl transition">Upload</button>
+          <button onclick="closeUploadModal()" class="w-full sm:flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 py-2.5 sm:py-3 rounded-xl font-bold uppercase text-[10px] transition">Cancel</button>
+        </div>
+      </form>
+      <div id="upload-status" class="pt-3 sm:pt-4 text-xs sm:text-sm text-gray-500"></div>
+    </div>
+  </div>
+
+  <!-- Image Cropper Modal -->
+  <div id="cropper-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 z-[65]">
+    <div class="bg-white rounded-2xl max-w-[92vw] sm:max-w-md w-full p-4 sm:p-6 lg:p-8 shadow-2xl space-y-4 sm:space-y-6 max-h-[90dvh] overflow-y-auto">
+      <div class="text-center">
+        <h3 class="text-lg sm:text-xl font-black text-[#800000] uppercase">Crop Image</h3>
+        <p class="text-[10px] sm:text-xs text-gray-400 mt-1">Crop the image before uploading</p>
+      </div>
+
+      <div class="flex justify-center bg-gray-50 rounded-xl overflow-hidden">
+        <img id="cropper-preview" src="" alt="Crop preview" class="max-w-full max-h-40 sm:max-h-64 object-contain">
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2 sm:gap-3">
+        <button onclick="confirmCroppedImage()" class="w-full sm:flex-1 bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] py-2.5 sm:py-3 rounded-xl font-black uppercase tracking-widest shadow-xl text-xs sm:text-sm transition">Confirm Crop</button>
+        <button onclick="cancelCrop()" class="w-full sm:flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 py-2.5 sm:py-3 rounded-xl font-bold uppercase tracking-widest shadow-sm text-xs sm:text-sm transition">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Upload Modal -->
+  <div id="image-upload-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 z-[60]">
+    <div class="bg-white rounded-2xl max-w-[92vw] sm:max-w-md w-full p-4 sm:p-6 shadow-2xl space-y-4 sm:space-y-6 max-h-[90dvh] overflow-y-auto">
+      <div class="text-center">
+        <h3 class="text-base sm:text-xl font-black text-[#800000] uppercase">Image Uploader</h3>
+        <p class="text-[10px] sm:text-xs text-gray-400 mt-1">Select a high-quality photo for your menu item</p>
+      </div>
+
+      <form id="image-upload-form" enctype="multipart/form-data">
+        <input type="hidden" id="crop-x">
+        <input type="hidden" id="crop-y">
+        <input type="hidden" id="crop-width">
+        <input type="hidden" id="crop-height">
+        <div class="border-4 border-dashed border-gray-100 rounded-2xl p-5 sm:p-10 text-center hover:border-[#D4AF37] transition cursor-pointer group bg-gray-50" onclick="document.getElementById('image-file').click()">
+          <input type="file" id="image-file" name="image" accept="image/*" required class="hidden">
+          <div class="text-2xl sm:text-4xl mb-2 group-hover:scale-110 transition">📸</div>
+          <span class="block text-xs sm:text-sm font-bold text-gray-600 uppercase">Click to Browse</span>
+          <p class="text-[10px] text-gray-400 mt-2">JPG, PNG or WEBP (Max 5MB)</p>
+        </div>
+        <button type="submit" class="w-full bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] py-2.5 sm:py-4 rounded-xl font-black uppercase tracking-widest mt-3 sm:mt-6 shadow-xl text-xs sm:text-sm min-h-[44px]">Start Upload</button>
+      </form>
+      <button onclick="closeImageUploader()" class="w-full text-gray-400 font-bold uppercase text-[10px] hover:text-[#800000] transition mt-2 min-h-[44px]">Cancel & Back</button>
+    </div>
+  </div>
+
+  <!-- Manage Menu Modal -->
+  <div id="manage-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-[92vw] sm:max-w-2xl w-full p-3 sm:p-6 shadow-2xl space-y-3 sm:space-y-6 max-h-[90dvh] overflow-y-auto border-t-4 sm:border-t-8 border-[#800000]">
+      <div class="flex justify-between items-center border-b pb-3 sm:pb-4">
+        <h3 class="text-base sm:text-2xl font-black text-[#800000] uppercase tracking-tighter">Menu Management</h3>
+        <button onclick="closeManageModal()" class="text-gray-400 hover:text-red-500 transition text-2xl leading-none min-h-[44px] min-w-[44px]">&times;</button>
+      </div>
+
+      <form id="item-form" onsubmit="saveItem(event)" class="grid grid-cols-1 sm:grid-cols-6 gap-3 sm:gap-4 bg-gray-50 p-4 sm:p-6 rounded-xl border border-gray-100">
+        <input type="hidden" id="edit-id" value="">
+        <div class="col-span-6 md:col-span-4">
+          <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Item Name</label>
+          <input type="text" id="item-name" placeholder="Enter dish name" required class="w-full border-2 border-gray-100 p-2.5 text-sm rounded-lg focus:border-[#D4AF37] outline-none transition">
+        </div>
+
+        <div class="col-span-3 md:col-span-1">
+          <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Category</label>
+          <select id="item-category" class="w-full border-2 border-gray-100 p-2.5 text-sm rounded-lg bg-white outline-none">
+            <option value="Starters">Starters</option>
+            <option value="Mains">Mains</option>
+            <option value="Drinks">Drinks</option>
+            <option value="Desserts">Desserts</option>
+          </select>
+        </div>
+
+        <div class="col-span-3 md:col-span-1">
+          <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Diet</label>
+          <select id="item-diet" class="w-full border-2 border-gray-100 p-2.5 text-sm rounded-lg bg-white outline-none">
+            <option value="Veg">Veg</option>
+            <option value="NonVeg">Non-Veg</option>
+            <option value="Sathvik">Sathvik</option>
+          </select>
+        </div>
+
+        <div class="col-span-6 md:col-span-2">
+          <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Base Price (₹)</label>
+          <input type="number" step="0.01" id="item-price" placeholder="0.00" required class="w-full border-2 border-gray-100 p-2.5 text-sm rounded-lg focus:border-[#D4AF37] outline-none">
+        </div>
+
+        <div class="col-span-6 md:col-span-2">
+          <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Tax Rate (%)</label>
+          <input type="number" step="0.1" id="item-tax" value="5.0" required class="w-full border-2 border-gray-100 p-2.5 text-sm rounded-lg focus:border-[#D4AF37] outline-none">
+        </div>
+
+        <div class="col-span-6">
+          <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Item Image Source</label>
+          <div class="flex gap-2">
+            <input type="text" id="item-image" placeholder="Image URL or upload below" class="flex-1 border-2 border-gray-100 p-2.5 text-sm rounded-lg bg-white outline-none">
+            <button type="button" onclick="openImageUploader()" class="bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg text-xs font-black uppercase shadow-sm">Upload</button>
+          </div>
+        </div>
+
+        <button type="submit" class="col-span-6 bg-[#800000] text-[#D4AF37] py-3 sm:py-4 rounded-xl text-sm font-black uppercase tracking-widest hover:bg-[#4A0000] transition shadow-lg mt-2">
+          Save Item to Menu
+        </button>
+      </form>
+
+      <div class="border-t pt-6">
+        <h4 class="font-black text-gray-400 uppercase text-[10px] tracking-widest mb-4">Existing Items (${menuData.length})</h4>
+        <div id="manage-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-64 overflow-y-auto pr-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logo Manager Modal -->
+  <div id="logo-manager-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 z-[60]">
+    <div class="bg-white rounded-2xl sm:rounded-3xl max-w-full sm:max-w-md w-full p-4 sm:p-6 sm:p-8 shadow-2xl space-y-4 sm:space-y-6">
+      <div class="text-center">
+        <h3 class="text-lg sm:text-xl font-black text-[#800000] uppercase">Branding Manager</h3>
+        <p class="text-xs text-gray-400 mt-1">Update your restaurant logo across the system</p>
+      </div>
+
+      <form id="logo-upload-form" enctype="multipart/form-data" class="space-y-4 sm:space-y-6">
+        <div class="flex flex-col items-center gap-4 sm:gap-6">
+          <div id="current-logo-preview" class="w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden border-4 border-[#D4AF37] shadow-2xl bg-[#4A0000] flex items-center justify-center">
+             <span class="text-[#D4AF37] text-3xl sm:text-4xl font-bold">F</span>
+          </div>
+
+          <div class="w-full">
+            <button type="button" onclick="document.getElementById('logo-upload-input').click()" class="w-full bg-gray-100 hover:bg-[#F3E5AB] text-[#800000] py-2.5 sm:py-3 rounded-xl font-black text-xs uppercase border-2 border-dashed border-gray-200 hover:border-[#D4AF37] transition">
+              Select New Brand Logo
+            </button>
+            <input type="file" id="logo-upload-input" name="logo" accept="image/*" class="hidden">
+          </div>
+        </div>
+        <button type="submit" class="w-full bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] py-3 sm:py-4 rounded-xl font-black uppercase tracking-widest shadow-xl text-sm">Apply Brand Identity</button>
+      </form>
+      <button onclick="closeLogoManager()" class="w-full text-gray-400 font-bold uppercase text-[10px] hover:text-[#800000] transition mt-2">Maybe Later</button>
+    </div>
+  </div>
+
+  <style>
+    /* Menu item card image responsive sizing */
+    .menu-item-img { aspect-ratio: 16/9; }
+  </style>
+
+  <!-- Operator Login / Registration Modal -->
+  <div id="operator-auth-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 z-[80]">
+    <div class="bg-white rounded-2xl sm:rounded-3xl max-w-[92vw] max-h-[90dvh] overflow-y-auto w-full p-4 sm:p-6 shadow-2xl space-y-4 sm:space-y-6 border-t-6 sm:border-t-8 border-[#800000]">
+      <div class="text-center">
+        <h3 class="text-xl sm:text-2xl font-black text-[#800000] uppercase tracking-tighter">POS Operator Access</h3>
+        <p class="text-[10px] sm:text-xs text-gray-400 uppercase tracking-widest mt-1">Authentication & Registration</p>
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Select Restaurant</label>
+        <select id="op-restaurant" required class="w-full p-2.5 sm:p-3 border rounded-xl text-sm bg-white"></select>
+      </div>
+
+      <div class="flex border-b">
+        <button onclick="switchAuthTab('login')" id="auth-tab-login" class="flex-1 pb-2 font-bold text-[10px] sm:text-xs uppercase border-b-2 border-[#800000] text-[#800000]">Login</button>
+        <button onclick="switchAuthTab('register')" id="auth-tab-register" class="flex-1 pb-2 font-bold text-[10px] sm:text-xs uppercase text-gray-400">Register</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="auth-form-login" onsubmit="submitOperatorLogin(event)" class="space-y-3 sm:space-y-4 text-left">
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Email</label>
+          <input type="email" id="op-login-email" required class="w-full p-2.5 sm:p-3 border rounded-xl text-sm" placeholder="operator@foodotg.com">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Phone</label>
+          <input type="text" id="op-login-phone" required class="w-full p-2.5 sm:p-3 border rounded-xl text-sm" placeholder="9876543210">
+        </div>
+        <button type="submit" class="w-full bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] font-black py-2.5 sm:py-3 rounded-xl uppercase tracking-widest shadow-lg text-xs">
+          Login & Start Billing
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="auth-form-register" onsubmit="submitOperatorRegister(event)" class="space-y-2.5 sm:space-y-3 text-left hidden">
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Name</label>
+          <input type="text" id="op-reg-name" required class="w-full p-2 border rounded-xl text-sm" placeholder="John Doe">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Phone</label>
+          <input type="text" id="op-reg-phone" required class="w-full p-2 border rounded-xl text-sm" placeholder="9876543210">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Email</label>
+          <input type="email" id="op-reg-email" required class="w-full p-2 border rounded-xl text-sm" placeholder="operator@foodotg.com">
+        </div>
+        <button type="submit" class="w-full bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] font-black p-2.5 sm:py-3 rounded-xl uppercase tracking-widest shadow-lg text-xs">
+          Register
+        </button>
+      </form>
+
+    </div>
+  </div>
+  <div id="checkout-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 z-[70]">
+    <div class="bg-white rounded-2xl sm:rounded-3xl max-w-[92vw] max-h-[90dvh] overflow-y-auto w-full p-3 sm:p-4 sm:p-6 rounded-2xl sm:rounded-2xl shadow-2xl space-y-3 sm:space-y-4 text-center border-t-4 sm:border-t-6 border-[#800000]">
+      <div>
+        <h3 class="text-xl sm:text-2xl font-black text-[#800000] uppercase tracking-tighter">Settlement</h3>
+        <p class="text-[10px] sm:text-xs text-gray-400 uppercase tracking-widest mt-1">Order Finalization</p>
+      </div>
+
+      <div class="space-y-3 text-left">
+        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest">Customer Details</label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input type="text" id="cust-name" placeholder="Name" class="p-2 border rounded-lg text-sm w-full min-h-[44px]">
+          <input type="text" id="cust-phone" placeholder="Phone" class="p-2 border rounded-lg text-sm w-full min-h-[44px]">
+          <input type="email" id="cust-email" placeholder="Email" class="p-2 border rounded-lg text-sm w-full min-h-[44px]">
+          <input type="text" id="billed-by" placeholder="Billed By" class="p-2 border rounded-lg text-sm w-full min-h-[44px]" readonly>
+        </div>
+      </div>
+
+      <div class="space-y-3 text-left">
+        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest">Payment</label>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+           <button class="payment-opt p-2.5 border-2 border-[#D4AF37] bg-[#F3E5AB]/30 rounded-xl text-center min-h-[44px]" onclick="setPayment('UPI')">
+              <div class="text-lg sm:text-xl">📱</div>
+              <div class="text-[10px] font-bold text-[#800000]uppercase">UPI</div>
+           </button>
+           <button class="payment-opt p-2.5 border-2 border-gray-100 rounded-xl text-center min-h-[44px]" onclick="setPayment('Cash')">
+              <div class="text-lg sm:text-xl">💵</div>
+              <div class="text-[10px] font-bold text-gray-400">CASH</div>
+           </button>
+           <button class="payment-opt p-2.5 border-2 border-gray-100 rounded-xl text-center min-h-[44px]" onclick="setPayment('Card')">
+              <div class="text-lg sm:text-xl">💳</div>
+              <div class="text-[10px] font-bold text-gray-400">CARD</div>
+           </button>
+        </div>
+        <input type="hidden" id="payment-method" value="UPI">
+      </div>
+
+      <div class="py-3 sm:py-4 bg-[#F9F7F2] rounded-xl border-2 border-dashed border-[#D4AF37]/30">
+        <span class="text-[10px] text-gray-400 font-black uppercase tracking-[0.3em]">Total Receivable</span>
+        <div id="modal-total" class="text-xl sm:text-2xl lg:text-3xl font-black text-[#800000] mt-1">₹0.00</div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2">
+        <button onclick="processOrder()" class="w-full sm:w-auto bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] p-2.5 sm:py-3 sm:px-5 rounded-xl font-black uppercase tracking-[0.2em] shadow-xl text-xs sm:text-sm transition transform active:scale-95">
+          Authorize
+        </button>
+        <button onclick="closeCheckout()" class="w-full sm:w-auto text-gray-400 font-bold uppercase text-[10px] hover:text-[#800000] transition">Back</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

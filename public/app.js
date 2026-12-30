@@ -230,8 +230,8 @@ function checkAuthAndLoad() {
     .then(data => {
       if (!data) return;
       menuData = data.menu || [];
-      restaurantName = data.restaurant || restaurantName;
-      document.getElementById('restaurant-name').textContent = restaurantName;
+      restaurantName = data.restaurant || restaurantName || 'FoodOTG';
+      document.getElementById('restaurant-name').textContent = restaurantName || 'FoodOTG';
 
       if (data.logo_url) {
         currentLogoUrl = data.logo_url;
@@ -253,23 +253,28 @@ function updateOnlineToggle(isOnline) {
   const toggleSwitch = document.getElementById('online-toggle-track');
   const toggleKnob = toggleSwitch ? toggleSwitch.querySelector('.toggle-knob') : null;
 
-  if (toggle) toggle.checked = isOnline;
+  // Convert to boolean if server returns 1/0
+  const isOnlineBool = !!isOnline || isOnline === 1 || isOnline === '1';
+
+  if (toggle) toggle.checked = isOnlineBool;
   if (toggleSwitch) {
-    toggleSwitch.classList.toggle('on', isOnline);
-    if (isOnline) {
+    toggleSwitch.classList.toggle('on', isOnlineBool);
+    if (isOnlineBool) {
       toggleSwitch.style.backgroundColor = '#16a34a';
     } else {
       toggleSwitch.style.backgroundColor = '#dc2626';
     }
     if (toggleKnob) {
-      toggleKnob.style.transform = isOnline ? 'translateX(0)' : 'translateX(42px)';
+      toggleKnob.style.transform = isOnlineBool ? 'translateX(0)' : 'translateX(42px)';
     }
   }
 }
 
 async function toggleRestaurantStatus(isOnline) {
   const toggle = document.getElementById('online-toggle');
-  updateOnlineToggle(isOnline);
+  // Store the actual new value we're trying to set
+  const newValue = !!isOnline || isOnline === 1 || isOnline === true;
+  updateOnlineToggle(newValue);
 
   try {
     const headers = { 'Content-Type': 'application/json' };
@@ -278,21 +283,23 @@ async function toggleRestaurantStatus(isOnline) {
     const res = await fetch('/pos/api/restaurant/status', {
       method: 'PUT',
       headers,
-      body: JSON.stringify({ is_online: isOnline })
+      body: JSON.stringify({ is_online: newValue ? 1 : 0 })
     });
     const data = await res.json();
 
     if (!res.ok || !data.success) {
       console.error('Status update failed:', res.status, data);
       alert(data.error || 'Failed to update restaurant status');
-      updateOnlineToggle(!isOnline);  // revert knob to actual state
-      if (toggle) toggle.checked = !isOnline;
+      // Revert to previous state
+      updateOnlineToggle(!newValue);
+      if (toggle) toggle.checked = !newValue;
     }
   } catch (e) {
     console.error('Error updating status:', e);
     alert('Network error updating status');
-    updateOnlineToggle(!isOnline);
-    if (toggle) toggle.checked = !isOnline;
+    // Revert to previous state
+    updateOnlineToggle(!newValue);
+    if (toggle) toggle.checked = !newValue;
   }
 }
 
