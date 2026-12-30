@@ -1044,9 +1044,6 @@ function updateMobileTotals(subtotal, tax) {
   if (totalEl) totalEl.innerText = '₹' + total.toFixed(2);
 }
 
-function loadRestaurantsList() {
-  // TODO: implement
-}
 function loadMenu() { checkAuthAndLoad(); }
 
 function toggleMobileCart() {
