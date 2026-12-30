@@ -194,6 +194,8 @@ async function loadRestaurantsList() {
     const data = await res.json();
     const select = document.getElementById('op-restaurant');
     if (!select) return;
+    // Enable select after loading
+    select.disabled = false;
     select.innerHTML = '<option value="" disabled selected>Choose a restaurant...</option>';
     if (data.restaurants && data.restaurants.length > 0) {
       data.restaurants.forEach(r => {
@@ -204,9 +206,20 @@ async function loadRestaurantsList() {
         // Allow selecting all restaurants including offline ones
         select.appendChild(opt);
       });
+    } else {
+      const opt = document.createElement('option');
+      opt.value = "";
+      opt.textContent = "No restaurants available";
+      opt.disabled = true;
+      select.appendChild(opt);
     }
   } catch (e) {
     console.error('Failed to load restaurants', e);
+    const select = document.getElementById('op-restaurant');
+    if (select) {
+      select.disabled = false;
+      select.innerHTML = '<option value="" disabled selected>Failed to load restaurants</option>';
+    }
   }
 }
 
