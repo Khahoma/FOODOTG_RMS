@@ -7,7 +7,8 @@ let restaurantOnline = true;
 // Session-scoped token - never persists to localStorage
 // User must login every visit
 let authToken = '';
-let isAdmin = false;   // Set from backend role after operator login
+let isAuthenticated = false;   // Set after successful operator login
+let isAdmin = false;   // Set from backend role after operator login (true if superadmin)
 
 // Search and filter state
 let currentSearch = '';
@@ -42,8 +43,8 @@ function applyRolePermissions() {
 
   if (!logoContainer || !nameElement) return;
 
-  if (isAdmin) {
-    // Admin: clickable logo (opens logo manager). Name stays plain text.
+  if (isAuthenticated) {
+    // Logged in: clickable logo (opens logo manager). Name stays plain text.
     logoContainer.style.cursor = 'pointer';
     logoContainer.setAttribute('role', 'button');
     logoContainer.tabIndex = 0;
@@ -53,7 +54,7 @@ function applyRolePermissions() {
     if (cameraBadge) cameraBadge.classList.toggle('hidden', Boolean(currentLogoUrl));
     logoContainer.onclick = openLogoManager;
   } else {
-    // Non-admin: static logo and name
+    // Not logged in: static logo and name
     logoContainer.style.cursor = 'default';
     logoContainer.removeAttribute('role');
     logoContainer.tabIndex = -1;
@@ -103,6 +104,7 @@ async function submitOperatorLogin(e) {
       if (data.token) {
         authToken = data.token;
         // Do NOT save to localStorage - require password each visit
+        isAuthenticated = true;
       }
       // Set admin flag from backend role
       isAdmin = data.user.role === 'admin';
@@ -178,6 +180,8 @@ function logoutFromPOS() {
   if (confirm('Are you sure you want to logout?')) {
     // Clear session token only - no localStorage cleanup needed
     authToken = '';
+    isAuthenticated = false;
+    isAdmin = false;
     cart = [];
     updateCartUI();
     closeMobileCart();
@@ -770,9 +774,9 @@ function updateHeaderLogo(url) {
     renderedLogoUrl = null;
     frame.innerHTML = '<span class="text-[#D4AF37] text-xl font-bold">F</span>';
   }
-  // Sync camera hint with logo presence (admins only see it when no logo exists)
+  // Sync camera hint with logo presence (logged-in users see it when no logo exists)
   const badge = document.getElementById('logo-camera-badge');
-  if (badge) badge.classList.toggle('hidden', isAdmin ? Boolean(url) : true);
+  if (badge) badge.classList.toggle('hidden', isAuthenticated ? Boolean(url) : true);
 }
 
 document.getElementById('image-file').addEventListener('change', function(e) {

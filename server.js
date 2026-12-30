@@ -338,10 +338,6 @@ app.use('/api', customerModule.storefrontRouter);
 // POST /admin/api/login (public) before its authenticateAdmin gate.
 app.use('/admin/api', require('./controllers/adminController'));
 
-// POS availability state machine + restaurant status toggle.
-// Mounted BEFORE the legacy inline routes below so its routes win.
-app.use('/pos/api', require('./controllers/posController'));
-
 // ===========================================================================
 // LEGACY ROUTES (preserved — POS UI + admin panel depend on these)
 // ===========================================================================
@@ -618,13 +614,15 @@ app.post('/pos/api/restaurant/logo', authenticateAndRouteDb, (req, res) => {
   });
 });
 
-// NOTE: /pos/api/restaurant/status GET/PUT are handled by posController
-// (mounted earlier) with the OFFLINE->ONLINE transactional reset rule.
-
 // Logout endpoint for POS operators
 app.post('/pos/api/logout', (req, res) => {
   res.json({ success: true, message: 'Logged out successfully' });
 });
+
+// POS availability state machine + restaurant status toggle.
+// Mounted AFTER the legacy routes so /menu and /logo routes are handled by legacy code,
+// but /availability and /restaurant/status routes use the new posController.
+app.use('/pos/api', require('./controllers/posController'));
 
 // --- Legacy admin management endpoints (superadmin only) ---
 
