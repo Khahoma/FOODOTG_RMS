@@ -469,9 +469,6 @@ app.post('/pos/api/menu', authenticateAndRouteDb, (req, res) => {
 });
 
 app.put('/pos/api/menu/:id', authenticateAndRouteDb, (req, res) => {
-  if (!req.user || req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Admin access required' });
-  }
   const { name, category, price, tax_rate, diet_type, image_url } = req.body;
   const stmt = req.db.prepare(
     'UPDATE menu SET name = ?, category = ?, price = ?, tax_rate = ?, diet_type = ?, image_url = ? WHERE id = ?'
@@ -603,11 +600,8 @@ app.get('/pos/api/restaurant/info', authenticateAndRouteDb, (req, res) => {
   });
 });
 
-// Update restaurant logo
+// Update restaurant logo (authenticated operators can update their own restaurant's logo)
 app.post('/pos/api/restaurant/logo', authenticateAndRouteDb, (req, res) => {
-  if (!req.user || req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Admin access required' });
-  }
   const { logo_url } = req.body;
   masterDb.get('SELECT id FROM restaurants WHERE db_file_path = ?', [req.dbFileName], (err, row) => {
     if (!row || err) {
