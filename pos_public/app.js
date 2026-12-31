@@ -9,6 +9,7 @@ let restaurantOnline = true;
 let authToken = '';
 let isAuthenticated = false;   // Set after successful operator login
 let isAdmin = false;   // Set from backend role after operator login (true if superadmin)
+let currentOperatorName = '';  // Session-scoped operator name for billed_by field
 
 // Search and filter state
 let currentSearch = '';
@@ -119,6 +120,7 @@ async function submitOperatorLogin(e) {
         authToken = data.token;
         // Do NOT save to localStorage - require password each visit
         isAuthenticated = true;
+        currentOperatorName = data.user.name || '';  // Store operator name for billed_by
       }
       // Set admin flag from backend role
       isAdmin = data.user.role === 'admin';
@@ -1012,7 +1014,7 @@ function processOrder() {
   const total = parseFloat(totalStr);
   const paymentMethod = document.getElementById('payment-method').value;
   // Attach the logged-in operator's name so admin sees who billed, not a generic 'Admin'
-  const billedBy = 'Unknown';  // Session-scoped - no localStorage
+  const billedBy = currentOperatorName || 'Unknown';  // Use stored operator name
 
   const headers = { 'Content-Type': 'application/json' };
   if (authToken) {

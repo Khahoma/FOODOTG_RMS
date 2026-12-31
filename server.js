@@ -751,9 +751,32 @@ app.post('/admin/api/restaurants', authenticateAdmin, async (req, res) => {
     const password_hash = await bcrypt.hash(password, 10);
     const db_file_path = `${username.replace(/[^a-zA-Z0-9]/g, '_')}_pos.db`;
 
+    // Helper promise for database query
+    const queryDb = (query, params) => new Promise((resolve, reject) => {
+      masterDb.get(query, params, (err, row) => {
+        if (err) reject(err);
+        else resolve(row);
+      });
+    });
+
+    // Auto-generate assigned_id if not provided: FOODOTG, FOODOTG001, FOODOTG002, etc.
+    let finalAssignedId = assigned_id || null;
+    if (!finalAssignedId) {
+      try {
+        const row = await queryDb('SELECT MAX(CAST(REPLACE(assigned_id, "FOODOTG", "") AS INTEGER)) as maxId FROM restaurants WHERE assigned_id LIKE "FOODOTG%"', []);
+        if (!row || row.maxId === null) {
+          finalAssignedId = 'FOODOTG';
+        } else {
+          finalAssignedId = `FOODOTG${String(row.maxId + 1).padStart(3, '0')}`;
+        }
+      } catch (e) {
+        finalAssignedId = 'FOODOTG';
+      }
+    }
+
     masterDb.run(
       'INSERT INTO restaurants (restaurant_name, username, password_hash, db_file_path, logo_url, is_online, lat, lng, address, assigned_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [restaurant_name, username, password_hash, db_file_path, 'Logo_Green_BG_3.png', 1, lat ?? null, lng ?? null, address || null, assigned_id ?? null],
+      [restaurant_name, username, password_hash, db_file_path, 'Logo_Green_BG_3.png', 1, lat ?? null, lng ?? null, address || null, finalAssignedId],
       function (err) {
         if (err) return res.status(500).json({ error: 'Username might already exist.' });
         getRestaurantDb(db_file_path);

@@ -642,7 +642,7 @@
           </div>
           <div class="text-[10px] text-gray-500 flex justify-between">
             <span>Customer: ${order.customer_name || 'Walk-In'} | Payment: ${order.payment_method || 'N/A'}</span>
-            <span class="font-bold text-[#800000]">Billed By: ${order.billed_by || 'Admin'}</span>
+            <span class="font-bold text-[#800000]">Billed By: ${!order.billed_by || ['Unknown'].includes(order.billed_by) || order.billed_by === 'Admin' ? 'Operator (Approved)' : `${order.billed_by} (Operator)`}</span>
           </div>
           <div class="text-[10px] text-gray-400 text-right italic">
             ${new Date(order.created_at).toLocaleString()}
