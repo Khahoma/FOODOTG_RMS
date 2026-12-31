@@ -238,15 +238,33 @@ async function loadRestaurantsList() {
 
 function checkAuthAndLoad() {
   const headers = {};
-  if (authToken) {
-    headers['Authorization'] = `Bearer ${authToken}`;
+  if (!authToken) {
+    console.error('No authentication token available');
+    document.getElementById('operator-auth-modal').classList.remove('hidden');
+    alert('Please login to access the POS system.');
+    return;
   }
+
+  headers['Authorization'] = `Bearer ${authToken}`;
 
   fetch('/pos/api/menu', { headers })
     .then(res => {
       if (!res.ok) {
         console.error('Failed to load menu:', res.status);
         document.getElementById('menu').innerHTML = '<p class="text-red-500 text-center p-4">Failed to load menu. Please try again later.</p>';
+        // Try to get restaurant info even on error using a fallback endpoint
+        fetch('/pos/api/restaurant/info', { headers })
+          .then(infoRes => infoRes.json())
+          .then(infoData => {
+            if (infoData.success) {
+              document.getElementById('restaurant-name').textContent = infoData.restaurant_name || restaurantName || 'FoodOTG';
+            } else {
+              document.getElementById('restaurant-name').textContent = restaurantName || 'FoodOTG';
+            }
+          })
+          .catch(() => {
+            document.getElementById('restaurant-name').textContent = restaurantName || 'FoodOTG';
+          });
         return null;
       }
       return res.json();

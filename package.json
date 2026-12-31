@@ -6,7 +6,7 @@
   "bin": "server.js",
   "scripts": {
     "start": "node server.js",
-    "build": "pkg . --targets node18-win-x64 --output foodotg-pos.exe"
+    "build": "echo 'skip build - app runs via npm start'"
   },
   "pkg": {
     "assets": [

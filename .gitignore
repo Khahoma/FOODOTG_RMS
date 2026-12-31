@@ -30,3 +30,4 @@ ADMIN_DEV/
 
 # Claude Code local session data
 .claude/
+.hostinger/
