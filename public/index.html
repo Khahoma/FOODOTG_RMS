@@ -134,14 +134,57 @@
 
   <!-- Location Modal -->
   <div id="location-modal" class="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50 hidden">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4">
-      <h2 class="text-lg font-bold text-gray-800">Choose delivery location</h2>
-      <button onclick="useMyLocation()" class="w-full flex items-center justify-center gap-2 bg-foodotg-red text-white font-bold py-3 rounded-xl text-sm">
-        📍 Use my current location
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-gray-800">Choose delivery location</h2>
+        <button onclick="closeLocationModal()" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+      </div>
+
+      <!-- Map Picker Toggle -->
+      <button onclick="toggleLocationMapPicker()" type="button"
+        class="w-full flex items-center justify-center gap-2 px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-xl text-sm font-medium text-gray-700 transition-colors"
+        id="location-map-toggle-btn">
+        <svg id="location-map-toggle-icon" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+        <span id="location-map-toggle-text">Select from Map</span>
       </button>
-      <div class="flex items-center gap-2">
+
+      <!-- Map Picker Section (collapsible) -->
+      <div id="location-map-picker-section" class="hidden space-y-3">
+        <div id="location-map" class="h-64 rounded-xl border border-gray-200"></div>
+
+        <div class="grid grid-cols-2 gap-2 text-[10px] text-gray-500">
+          <div>Lat: <span id="location-map-lat" class="font-mono">--</span></div>
+          <div>Lng: <span id="location-map-lng" class="font-mono">--</span></div>
+        </div>
+
+        <div class="space-y-2">
+          <button onclick="useCurrentLocation()" id="use-current-location-btn"
+            class="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm transition-colors">
+            📍 Use Current Location
+          </button>
+          <button onclick="fillFromPin()" id="fill-from-pin-btn"
+            class="w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 rounded-xl text-sm transition-colors hidden">
+            📌 Fill from Pin
+          </button>
+          <button onclick="findOnMap()" id="find-on-map-btn"
+            class="w-full flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-xl text-sm transition-colors">
+            🔍 Find on Map
+          </button>
+        </div>
+
+        <p id="location-map-locate-status" class="text-[10px] text-gray-500 mt-1 hidden"></p>
+
+        <button onclick="applyMapLocation()" class="w-full bg-foodotg-red hover:bg-red-700 text-white font-bold py-2.5 rounded-xl text-sm">
+          Apply Location
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 border-t pt-4">
         <div class="flex-1 h-px bg-gray-200"></div>
-        <span class="text-xs text-gray-400">or</span>
+        <span class="text-xs text-gray-400">or enter manually</span>
         <div class="flex-1 h-px bg-gray-200"></div>
       </div>
       <input id="location-input" type="text" placeholder="Enter area / address / pincode"
@@ -149,7 +192,6 @@
       <button onclick="saveManualLocation()" class="w-full bg-gray-900 text-white font-bold py-3 rounded-xl text-sm">
         Save location
       </button>
-      <button onclick="closeLocationModal()" class="w-full text-gray-400 text-xs py-1">Cancel</button>
     </div>
   </div>
 
@@ -709,6 +751,322 @@
         })
         .catch(function () { alert('Network error. Please try again.'); });
     }
+
+    // ================= Map Location Picker =================
+    let locationMapInstance = null;
+    let locationMapMarker = null;
+    let locationMapAddressLocked = false;
+    let locationMapAutoLocateAttempted = false;
+
+    const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org';
+
+    async function reverseGeocode(lat, lng) {
+      try {
+        const res = await fetch(`${NOMINATIM_BASE}/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+        const data = await res.json();
+        if (data.display_name) return data.display_name;
+      } catch (err) {
+        console.warn('Reverse geocoding failed:', err);
+      }
+      return null;
+    }
+
+    async function forwardGeocode(query) {
+      try {
+        const res = await fetch(`${NOMINATIM_BASE}/search?format=json&q=${encodeURIComponent(query)}&limit=1&addressdetails=1`);
+        const data = await res.json();
+        if (data.length > 0) {
+          return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), display_name: data[0].display_name };
+        }
+      } catch (err) {
+        console.warn('Forward geocoding failed:', err);
+      }
+      return null;
+    }
+
+    function toggleLocationMapPicker() {
+      const section = document.getElementById('location-map-picker-section');
+      const icon = document.getElementById('location-map-toggle-icon');
+      const text = document.getElementById('location-map-toggle-text');
+
+      if (section.classList.contains('hidden')) {
+        section.classList.remove('hidden');
+        icon.style.transform = 'rotate(180deg)';
+        text.textContent = 'Hide Map';
+        setTimeout(() => {
+          initLocationMap();
+          if (!locationMapAutoLocateAttempted) {
+            locationMapAutoLocateAttempted = true;
+            attemptLocationAutoLocate();
+          }
+        }, 100);
+      } else {
+        closeLocationMapPicker();
+      }
+    }
+
+    function closeLocationMapPicker() {
+      const section = document.getElementById('location-map-picker-section');
+      const icon = document.getElementById('location-map-toggle-icon');
+      const text = document.getElementById('location-map-toggle-text');
+
+      section.classList.add('hidden');
+      icon.style.transform = 'rotate(0deg)';
+      text.textContent = 'Select from Map';
+    }
+
+    function initLocationMap() {
+      if (locationMapInstance) {
+        setTimeout(() => locationMapInstance.invalidateSize(), 50);
+        return;
+      }
+
+      if (typeof L === 'undefined') {
+        const leafletCss = document.createElement('link');
+        leafletCss.rel = 'stylesheet';
+        leafletCss.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        leafletCss.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+        leafletCss.crossOrigin = '';
+        document.head.appendChild(leafletCss);
+
+        const leafletJs = document.createElement('script');
+        leafletJs.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        leafletJs.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+        leafletJs.crossOrigin = '';
+        leafletJs.onload = initLocationMapInternal;
+        document.head.appendChild(leafletJs);
+      } else {
+        initLocationMapInternal();
+      }
+    }
+
+    function initLocationMapInternal() {
+      const mapContainer = document.getElementById('location-map');
+      if (!mapContainer || locationMapInstance) return;
+
+      // Try to get existing location from localStorage
+      let initialLat = 12.9716; // Bengaluru fallback
+      let initialLng = 77.5946;
+      try {
+        const saved = JSON.parse(localStorage.getItem('foodotg_location') || 'null');
+        if (saved && saved.lat != null && saved.lng != null) {
+          initialLat = saved.lat;
+          initialLng = saved.lng;
+        }
+      } catch (e) {}
+
+      locationMapInstance = L.map('location-map', {
+        center: [initialLat, initialLng],
+        zoom: 13,
+        zoomControl: true
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19
+      }).addTo(locationMapInstance);
+
+      locationMapMarker = L.marker([initialLat, initialLng], { draggable: true }).addTo(locationMapInstance);
+
+      // Update lat/lng display when marker is dragged
+      locationMapMarker.on('dragend', function(e) {
+        const pos = e.target.getLatLng();
+        document.getElementById('location-map-lat').textContent = pos.lat.toFixed(6);
+        document.getElementById('location-map-lng').textContent = pos.lng.toFixed(6);
+        if (!locationMapAddressLocked) {
+          reverseGeocode(pos.lat, pos.lng).then(address => {
+            if (address && !locationMapAddressLocked) {
+              document.getElementById('location-input').value = address;
+            }
+          });
+        }
+      });
+
+      // Click on map to move marker
+      locationMapInstance.on('click', function(e) {
+        locationMapMarker.setLatLng(e.latlng);
+        document.getElementById('location-map-lat').textContent = e.latlng.lat.toFixed(6);
+        document.getElementById('location-map-lng').textContent = e.latlng.lng.toFixed(6);
+        if (!locationMapAddressLocked) {
+          reverseGeocode(e.latlng.lat, e.latlng.lng).then(address => {
+            if (address && !locationMapAddressLocked) {
+              document.getElementById('location-input').value = address;
+            }
+          });
+        }
+      });
+
+      // Track manual address edits
+      const addressInput = document.getElementById('location-input');
+      if (addressInput) {
+        addressInput.addEventListener('input', function() {
+          locationMapAddressLocked = this.value.trim().length > 0;
+          updateLocationFillFromPinButton();
+        });
+      }
+
+      setTimeout(() => {
+        locationMapInstance.invalidateSize();
+      }, 100);
+    }
+
+    function updateLocationFillFromPinButton() {
+      const btn = document.getElementById('fill-from-pin-btn');
+      const lat = document.getElementById('location-map-lat').textContent;
+      const lng = document.getElementById('location-map-lng').textContent;
+      if (btn && lat !== '--' && lng !== '--') {
+        btn.classList.remove('hidden');
+      } else if (btn) {
+        btn.classList.add('hidden');
+      }
+    }
+
+    function showLocationLocateStatus(message, type) {
+      const statusEl = document.getElementById('location-map-locate-status');
+      if (!statusEl) return;
+
+      const colors = {
+        loading: 'text-blue-600',
+        error: 'text-red-600',
+        warning: 'text-amber-600',
+        success: 'text-green-600'
+      };
+
+      statusEl.textContent = message;
+      statusEl.className = `text-[10px] ${colors[type] || 'text-gray-500'} mt-1`;
+      statusEl.classList.remove('hidden');
+    }
+
+    async function attemptLocationAutoLocate() {
+      const statusEl = document.getElementById('location-map-locate-status');
+      const btn = document.getElementById('use-current-location-btn');
+
+      if (!navigator.geolocation) {
+        showLocationLocateStatus('Geolocation not supported', 'error');
+        return;
+      }
+
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        showLocationLocateStatus('HTTPS required for location access', 'warning');
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      showLocationLocateStatus('Locating...', 'loading');
+
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          applyLocationCurrentLocation(lat, lng);
+          if (btn) btn.disabled = false;
+        },
+        async (error) => {
+          let msg = 'Location access denied';
+          if (error.code === error.TIMEOUT) msg = 'Location request timed out';
+          else if (error.code === error.PERMISSION_DENIED) msg = 'Permission denied — using fallback';
+          showLocationLocateStatus(msg, 'error');
+          setTimeout(() => applyLocationCurrentLocation(12.9716, 77.5946), 1500);
+          if (btn) btn.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    async function applyLocationCurrentLocation(lat, lng) {
+      if (locationMapInstance && locationMapMarker) {
+        locationMapInstance.setView([lat, lng], 16);
+        locationMapMarker.setLatLng([lat, lng]);
+      }
+
+      document.getElementById('location-map-lat').textContent = lat.toFixed(6);
+      document.getElementById('location-map-lng').textContent = lng.toFixed(6);
+
+      showLocationLocateStatus('Location found!', 'success');
+      updateLocationFillFromPinButton();
+
+      if (!locationMapAddressLocked) {
+        const address = await reverseGeocode(lat, lng);
+        if (address && !locationMapAddressLocked) {
+          document.getElementById('location-input').value = address;
+        }
+      }
+    }
+
+    async function useCurrentLocation() {
+      attemptLocationAutoLocate();
+    }
+
+    async function fillFromPin() {
+      const latText = document.getElementById('location-map-lat').textContent;
+      const lngText = document.getElementById('location-map-lng').textContent;
+
+      if (latText === '--' || lngText === '--') {
+        alert('No pin location set yet');
+        return;
+      }
+
+      const lat = parseFloat(latText);
+      const lng = parseFloat(lngText);
+
+      const address = await reverseGeocode(lat, lng);
+      if (address) {
+        document.getElementById('location-input').value = address;
+        locationMapAddressLocked = false;
+        updateLocationFillFromPinButton();
+      } else {
+        alert('Could not fetch address for this location');
+      }
+    }
+
+    async function findOnMap() {
+      const address = document.getElementById('location-input').value.trim();
+      if (!address) {
+        alert('Enter an address first');
+        return;
+      }
+
+      const btn = document.getElementById('find-on-map-btn');
+      if (btn) btn.disabled = true;
+
+      const result = await forwardGeocode(address);
+      if (result) {
+        applyLocationCurrentLocation(result.lat, result.lng);
+        document.getElementById('location-input').value = result.display_name;
+        locationMapAddressLocked = false;
+      } else {
+        alert('Address not found');
+      }
+
+      if (btn) btn.disabled = false;
+    }
+
+    function applyMapLocation() {
+      const latText = document.getElementById('location-map-lat').textContent;
+      const lngText = document.getElementById('location-map-lng').textContent;
+
+      if (latText === '--' || lngText === '--') {
+        alert('Please select a location on the map first');
+        return;
+      }
+
+      const lat = parseFloat(latText);
+      const lng = parseFloat(lngText);
+      const address = document.getElementById('location-input').value.trim() || `Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+
+      localStorage.setItem('foodotg_location', JSON.stringify({ lat, lng, label: address }));
+      updateLocationLabel();
+      closeLocationModal();
+      loadRestaurants();
+    }
+
+    // Override closeLocationModal to reset map state
+    const originalCloseLocationModal = closeLocationModal;
+    closeLocationModal = function() {
+      originalCloseLocationModal();
+      locationMapAddressLocked = false;
+      locationMapAutoLocateAttempted = false;
+    };
   </script>
 </body>
 </html>

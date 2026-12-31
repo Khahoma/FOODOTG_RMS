@@ -260,7 +260,7 @@ masterDb.serialize(() => {
   )`);
 
   // Missing columns on restaurants (safe ALTERs)
-  ['lat REAL', 'lng REAL', 'address TEXT', "status TEXT DEFAULT 'ONLINE'"].forEach((ddl) => {
+  ['lat REAL', 'lng REAL', 'address TEXT', "status TEXT DEFAULT 'ONLINE'", 'assigned_id TEXT'].forEach((ddl) => {
     const colName = ddl.split(' ')[0];
     masterDb.all(`PRAGMA table_info(restaurants)`, (err, cols) => {
       if (err) return;
@@ -487,14 +487,14 @@ app.delete('/pos/api/menu/:id', authenticateAndRouteDb, (req, res) => {
 });
 
 app.get('/api/restaurants', (req, res) => {
-  masterDb.all('SELECT id, restaurant_name, is_online FROM restaurants', [], (err, rows) => {
+  masterDb.all('SELECT id, restaurant_name, assigned_id, is_online FROM restaurants', [], (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json({ success: true, restaurants: rows });
   });
 });
 
 app.get('/pos/api/restaurants', (req, res) => {
-  masterDb.all('SELECT id, restaurant_name, is_online FROM restaurants', [], (err, rows) => {
+  masterDb.all('SELECT id, restaurant_name, assigned_id, is_online FROM restaurants', [], (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json({ success: true, restaurants: rows });
   });
@@ -619,6 +619,115 @@ app.post('/pos/api/logout', (req, res) => {
   res.json({ success: true, message: 'Logged out successfully' });
 });
 
+// --- POS Operator: Get Restaurant Details (for Edit) ---
+app.get('/pos/api/restaurant/details', authenticateAndRouteDb, (req, res) => {
+  masterDb.get(
+    'SELECT id, restaurant_name, username, lat, lng, address, assigned_id, logo_url FROM restaurants WHERE db_file_path = ?',
+    [req.dbFileName],
+    (err, row) => {
+      if (err || !row) {
+        return res.status(404).json({ error: 'Restaurant not found' });
+      }
+      res.json({
+        success: true,
+        id: row.id,
+        restaurant_name: row.restaurant_name,
+        username: row.username,
+        lat: row.lat,
+        lng: row.lng,
+        address: row.address,
+        assigned_id: row.assigned_id,
+        logo_url: row.logo_url || ''
+      });
+    }
+  );
+});
+
+// --- POS Operator: Update Restaurant Details (POS Login + Location) ---
+app.put('/pos/api/restaurant/details', authenticateAndRouteDb, async (req, res) => {
+  const { restaurant_name, username, password, lat, lng, address, assigned_id } = req.body;
+
+  // Validate required fields
+  if (!restaurant_name || !username) {
+    return res.status(400).json({ error: 'Restaurant name and username are required' });
+  }
+
+  try {
+    // Check if username already exists for another restaurant
+    const existing = await mGet('SELECT id FROM restaurants WHERE username = ? AND db_file_path != ?', [username, req.dbFileName]);
+    if (existing) {
+      return res.status(400).json({ error: 'Username already exists for another restaurant' });
+    }
+
+    const updates = [];
+    const params = [];
+
+    updates.push('restaurant_name = ?');
+    params.push(restaurant_name);
+
+    updates.push('username = ?');
+    params.push(username);
+
+    // Only update lat/lng/address if provided
+    if (lat !== undefined) {
+      updates.push('lat = ?');
+      params.push(lat);
+    }
+    if (lng !== undefined) {
+      updates.push('lng = ?');
+      params.push(lng);
+    }
+    if (address !== undefined) {
+      updates.push('address = ?');
+      params.push(address);
+    }
+    if (assigned_id !== undefined) {
+      updates.push('assigned_id = ?');
+      params.push(assigned_id);
+    }
+
+    // Handle password update if provided
+    if (password && password.trim()) {
+      const password_hash = await bcrypt.hash(password, 10);
+      updates.push('password_hash = ?');
+      params.push(password_hash);
+    }
+
+    params.push(req.dbFileName); // for WHERE clause
+
+    masterDb.run(
+      `UPDATE restaurants SET ${updates.join(', ')} WHERE db_file_path = ?`,
+      params,
+      function (err) {
+        if (err) return res.status(500).json({ error: err.message });
+        if (this.changes === 0) return res.status(404).json({ error: 'Restaurant not found' });
+        res.json({ success: true, message: 'Restaurant details updated successfully' });
+      }
+    );
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// --- POS Operator: Update Restaurant Status (Online/Offline) ---
+app.put('/pos/api/restaurant/status', authenticateAndRouteDb, (req, res) => {
+  const { is_online } = req.body;
+
+  masterDb.get('SELECT id FROM restaurants WHERE db_file_path = ?', [req.dbFileName], (err, row) => {
+    if (!row || err) {
+      return res.status(404).json({ error: 'Restaurant not found' });
+    }
+
+    const status = is_online ? 1 : 0;
+    const statusText = is_online ? 'ONLINE' : 'OFFLINE';
+
+    masterDb.run('UPDATE restaurants SET is_online = ?, status = ? WHERE id = ?', [status, statusText, row.id], function (err) {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ success: true, is_online: status });
+    });
+  });
+});
+
 // POS availability state machine + restaurant status toggle.
 // Mounted AFTER the legacy routes so /menu and /logo routes are handled by legacy code,
 // but /availability and /restaurant/status routes use the new posController.
@@ -627,14 +736,14 @@ app.use('/pos/api', require('./controllers/posController'));
 // --- Legacy admin management endpoints (superadmin only) ---
 
 app.get('/admin/api/restaurants', authenticateAdmin, (req, res) => {
-  masterDb.all('SELECT id, restaurant_name, username, db_file_path, logo_url, is_online, lat, lng, address FROM restaurants', [], (err, rows) => {
+  masterDb.all('SELECT id, restaurant_name, username, db_file_path, logo_url, is_online, lat, lng, address, assigned_id FROM restaurants', [], (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json({ success: true, restaurants: rows });
   });
 });
 
 app.post('/admin/api/restaurants', authenticateAdmin, async (req, res) => {
-  const { restaurant_name, username, password, lat, lng, address } = req.body;
+  const { restaurant_name, username, password, lat, lng, address, assigned_id } = req.body;
   if (!restaurant_name || !username || !password) {
     return res.status(400).json({ error: 'All fields are required' });
   }
@@ -643,8 +752,8 @@ app.post('/admin/api/restaurants', authenticateAdmin, async (req, res) => {
     const db_file_path = `${username.replace(/[^a-zA-Z0-9]/g, '_')}_pos.db`;
 
     masterDb.run(
-      'INSERT INTO restaurants (restaurant_name, username, password_hash, db_file_path, logo_url, is_online, lat, lng, address) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [restaurant_name, username, password_hash, db_file_path, 'Logo_Green_BG_3.png', 1, lat ?? null, lng ?? null, address || null],
+      'INSERT INTO restaurants (restaurant_name, username, password_hash, db_file_path, logo_url, is_online, lat, lng, address, assigned_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [restaurant_name, username, password_hash, db_file_path, 'Logo_Green_BG_3.png', 1, lat ?? null, lng ?? null, address || null, assigned_id ?? null],
       function (err) {
         if (err) return res.status(500).json({ error: 'Username might already exist.' });
         getRestaurantDb(db_file_path);
@@ -658,28 +767,52 @@ app.post('/admin/api/restaurants', authenticateAdmin, async (req, res) => {
 
 app.put('/admin/api/restaurants/:id', authenticateAdmin, async (req, res) => {
   const restId = req.params.id;
-  const { restaurant_name, username, password, lat, lng, address } = req.body;
+  const { restaurant_name, username, password, lat, lng, address, assigned_id } = req.body;
+
+  // Build dynamic update query to only update fields that are provided
+  const updates = [];
+  const params = [];
+
+  updates.push('restaurant_name = ?');
+  params.push(restaurant_name);
+
+  updates.push('username = ?');
+  params.push(username);
 
   if (password) {
     const password_hash = await bcrypt.hash(password, 10);
-    masterDb.run(
-      'UPDATE restaurants SET restaurant_name = ?, username = ?, password_hash = ?, lat = ?, lng = ?, address = ? WHERE id = ?',
-      [restaurant_name, username, password_hash, lat ?? null, lng ?? null, address ?? null, restId],
-      function (err) {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ success: true });
-      }
-    );
-  } else {
-    masterDb.run(
-      'UPDATE restaurants SET restaurant_name = ?, username = ?, lat = COALESCE(?, lat), lng = COALESCE(?, lng), address = COALESCE(?, address) WHERE id = ?',
-      [restaurant_name, username, lat ?? null, lng ?? null, address ?? null, restId],
-      function (err) {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ success: true });
-      }
-    );
+    updates.push('password_hash = ?');
+    params.push(password_hash);
   }
+
+  // Only update lat/lng/address/assigned_id if explicitly provided (not undefined)
+  if (lat !== undefined) {
+    updates.push('lat = ?');
+    params.push(lat);
+  }
+  if (lng !== undefined) {
+    updates.push('lng = ?');
+    params.push(lng);
+  }
+  if (address !== undefined) {
+    updates.push('address = ?');
+    params.push(address);
+  }
+  if (assigned_id !== undefined) {
+    updates.push('assigned_id = ?');
+    params.push(assigned_id);
+  }
+
+  params.push(restId);
+
+  masterDb.run(
+    `UPDATE restaurants SET ${updates.join(', ')} WHERE id = ?`,
+    params,
+    function (err) {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ success: true });
+    }
+  );
 });
 
 app.delete('/admin/api/restaurants/:id', authenticateAdmin, (req, res) => {
@@ -809,6 +942,31 @@ app.get('/admin/api/restaurant/:id/sales', authenticateAdmin, (req, res) => {
       );
     });
   });
+});
+
+// --- Admin: Get Restaurant Details (for Edit) ---
+app.get('/admin/api/restaurant/:id/details', authenticateAdmin, (req, res) => {
+  const restId = req.params.id;
+  masterDb.get(
+    'SELECT id, restaurant_name, username, lat, lng, address, assigned_id, logo_url FROM restaurants WHERE id = ?',
+    [restId],
+    (err, row) => {
+      if (err || !row) {
+        return res.status(404).json({ error: 'Restaurant not found' });
+      }
+      res.json({
+        success: true,
+        id: row.id,
+        restaurant_name: row.restaurant_name,
+        username: row.username,
+        lat: row.lat,
+        lng: row.lng,
+        address: row.address,
+        assigned_id: row.assigned_id,
+        logo_url: row.logo_url || ''
+      });
+    }
+  );
 });
 
 // 404 catch-all for unknown API paths (JSON)

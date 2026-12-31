@@ -138,26 +138,148 @@
   <!-- Header scoped overrides keep buttons compact without breaking flex layout -->
   <style>
     .pos-header button { width: auto; min-width: 0; }
+
+    /* ===================== THREE-ZONE HEADER GRID =====================
+       Left:  Restaurant identity (logo + name + address) — capped share
+       Center: Search input — guaranteed 40–50%+ visibility
+       Right:  Hamburger menu — fixed, never shrinks
+       ================================================================== */
+    #pos-header {
+      display: grid;
+      grid-template-columns:
+        minmax(0, 0.9fr)      /* Left zone — max ~35-40% on mobile, flexible */
+        minmax(140px, 1.4fr)  /* Center zone — search bar, guaranteed 40-50%+ */
+        auto;                 /* Right zone — hamburger, fixed */
+      align-items: center;
+      gap: 8px;
+      /* Allow header to grow vertically when name/address wrap */
+      min-height: 56px;
+      padding-top: 10px;
+      padding-bottom: 10px;
+    }
+
+    /* Left zone — restaurant identity stack */
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;           /* Critical: allows text wrapping inside grid */
+      gap: 2px;
+    }
+    .header-left-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .header-left-logo {
+      flex-shrink: 0;
+    }
+    .header-left-name {
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.2;
+    }
+    .header-left-address {
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.2;
+      opacity: 0.85;
+    }
+
+    /* Center zone — search input wrapper */
+    .header-center {
+      display: flex;
+      justify-content: center;
+      min-width: 0;
+    }
+    .header-center-inner {
+      width: 100%;
+      max-width: 360px;
+    }
+
+    /* Right zone — hamburger menu */
+    .header-right {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    /* Responsive adjustments */
+    @media (min-width: 640px) {
+      #pos-header {
+        grid-template-columns:
+          minmax(0, 1fr)       /* Left gets more room on tablet */
+          minmax(180px, 1.5fr) /* Center grows */
+          auto;
+        gap: 12px;
+      }
+    }
+    @media (min-width: 1024px) {
+      #pos-header {
+        grid-template-columns:
+          minmax(0, 1.2fr)     /* Left zone more generous on desktop */
+          minmax(220px, 1.5fr)
+          auto;
+      }
+    }
+
+    /* Cart button — ensure it clears category pills on mobile.
+       Header is now a grid that grows vertically. We position the cart
+       relative to the header's actual bottom using a CSS custom property. */
+    #mobile-cart-toggle {
+      /* Fallback for browsers without :has() or when header height unknown */
+      top: 72px;
+    }
+    /* Modern approach: anchor to header bottom if supported, else use JS */
+    @supports (bottom: anchor(--header-bottom)) {
+      #mobile-cart-toggle {
+        position: absolute;
+        top: auto;
+        bottom: anchor(--header-bottom);
+        margin-bottom: 8px; /* gap below header */
+      }
+    }
   </style>
 </head>
 <body class="bg-[#F9F7F2] font-sans h-screen flex flex-col">
   <!-- Restaurant Logo/Header Section -->
-  <!-- Single-row header: left logo + name, centered search, right 2x2 action block -->
-  <header id="pos-header" class="bg-[#800000] text-white shadow-lg border-b-4 border-[#D4AF37] flex items-center justify-between flex-wrap gap-2 sm:gap-3 px-2.5 py-2 sm:px-4 sm:py-2.5 lg:px-6 lg:py-3">
-    <!-- Left: logo + restaurant name (name only, no tagline) -->
-    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-      <div id="restaurant-logo" class="flex-shrink-0 relative select-none" style="width: 44px; height: 44px;" title="Change logo">
-        <div id="logo-frame" class="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-[#D4AF37] bg-[#4A0000] shadow-inner flex items-center justify-center">
-          <span class="text-[#D4AF37] text-lg sm:text-xl font-bold">F</span>
+  <!-- Three-zone grid header: Left (identity), Center (search), Right (menu) -->
+  <header id="pos-header" class="bg-[#800000] text-white shadow-lg border-b-4 border-[#D4AF37] px-2.5 sm:px-4 lg:px-6" style="anchor-name: --header;">
+    <!-- LEFT ZONE: Restaurant Identity (Logo + Name [ID] + Address) -->
+    <div class="header-left">
+      <div class="header-left-top">
+        <div id="restaurant-logo" class="header-left-logo relative select-none" style="width: 40px; height: 40px;" title="Change logo">
+          <div id="logo-frame" class="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-[#D4AF37] bg-[#4A0000] shadow-inner flex items-center justify-center">
+            <span class="text-[#D4AF37] text-lg sm:text-xl font-bold">F</span>
+          </div>
+          <!-- Camera hint: visible only for admins while no logo is set (via updateLogoBadge) -->
+          <div id="logo-camera-badge" class="hidden absolute -bottom-0.5 -right-0.5 sm:-bottom-1 -right-1 bg-[#D4AF37] text-[#4A0000] text-[8px] sm:text-[10px] w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 border-[#800000] flex items-center justify-center" title="Add logo">📷</div>
         </div>
-        <!-- Camera hint: visible only for admins while no logo is set (via updateLogoBadge) -->
-        <div id="logo-camera-badge" class="hidden absolute -bottom-0.5 -right-0.5 sm:-bottom-1 -right-1 bg-[#D4AF37] text-[#4A0000] text-[8px] sm:text-[10px] w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 border-[#800000] flex items-center justify-center" title="Add logo">📷</div>
+        <h1 id="restaurant-name" class="header-left-name text-sm sm:text-base font-black tracking-tighter text-[#D4AF37] uppercase">Loading...</h1>
       </div>
-      <h1 id="restaurant-name" class="text-sm sm:text-xl font-black tracking-tighter text-[#D4AF37] uppercase whitespace-normal break-words cursor-default select-none">Loading...</h1>
+      <!-- Address line (Line 2) — smaller font, wraps fully -->
+      <div id="restaurant-address" class="header-left-address text-[10px] sm:text-xs text-[#F3E5AB] font-medium uppercase tracking-wider hidden"></div>
     </div>
 
-    <!-- Right side: action buttons - responsive dropdown -->
-    <div class="flex-shrink-0">
+    <!-- CENTER ZONE: Search Input — Guaranteed 40-50%+ width -->
+    <div class="header-center">
+      <div class="header-center-inner relative w-full max-w-xs sm:max-w-sm md:max-w-md">
+        <div class="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none">
+          <svg class="h-3.5 w-3.5 sm:h-4 sm:w-4" style="color: rgba(255,255,255,0.7);" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.1 6.65a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <input type="text" id="search-input" placeholder="Search items..." class="search-input w-full pl-8 sm:pl-10 pr-2 text-xs sm:text-sm rounded-full">
+        <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-xs leading-none px-1" style="color: rgba(255,255,255,0.6);" title="Clear search">&times;</button>
+      </div>
+    </div>
+
+    <!-- RIGHT ZONE: Hamburger Menu — Fixed, never shrinks -->
+    <div class="header-right">
       <!-- Mobile: action menu dropdown (visible on mobile, hidden on md+) -->
       <div class="md:hidden">
         <details class="relative inline-block">
@@ -166,7 +288,8 @@
           </summary>
           <div class="absolute right-0 top-12 w-48 bg-white rounded-xl shadow-xl border border-gray-200 p-2 z-50">
             <button onclick="openUploadModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">Upload Menu</button>
-            <button onclick="openManageModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">⚙ Manage</button>
+            <button onclick="openManageModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">Manage</button>
+            <button onclick="openEditDetailsModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">Edit Details</button>
             <label class="flex items-center justify-between px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg cursor-pointer">
               <span>Status</span>
               <div class="relative">
@@ -194,7 +317,8 @@
           </summary>
           <div class="absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-xl border border-gray-200 p-2 z-50">
             <button onclick="openUploadModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">Upload Menu</button>
-            <button onclick="openManageModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">⚙ Manage</button>
+            <button onclick="openManageModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">Manage</button>
+            <button onclick="openEditDetailsModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">Edit Details</button>
             <label class="flex items-center justify-between px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg cursor-pointer">
               <span>Status</span>
               <div class="relative">
@@ -206,24 +330,9 @@
                 </div>
               </div>
             </label>
-
             <button id="logout-btn" onclick="logoutFromPOS()" class="bg-red-600 hover:bg-red-700 text-white rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95 hidden px-2.5 sm:px-3 py-1.5 sm:py-2 text-[9px] sm:text-xs whitespace-nowrap min-w-[60px] sm:min-w-[70px]">Logout</button>
-            <button id="mobile-logout-btn" onclick="logoutFromPOS()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg hidden">Logout</button>
           </div>
         </details>
-      </div>
-    </div>
-
-    <!-- Centered transparent pill search bar (mobile-friendly, full width on mobile) -->
-    <div class="flex-1 flex justify-center items-center px-2 sm:px-0">
-      <div class="relative w-full max-w-xs sm:max-w-sm md:max-w-md">
-        <div class="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none">
-          <svg class="h-3.5 w-3.5 sm:h-4 sm:w-4" style="color: rgba(255,255,255,0.7);" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.1 6.65a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </div>
-        <input type="text" id="search-input" placeholder="Search items..." class="search-input w-full pl-8 sm:pl-10 pr-2 text-xs sm:text-sm rounded-full">
-        <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-xs leading-none px-1" style="color: rgba(255,255,255,0.6);" title="Clear search">&times;</button>
       </div>
     </div>
   </header>
@@ -231,7 +340,7 @@
   <div class="flex flex-1 overflow-hidden">
     <div class="flex-1 p-3 sm:p-4 md:p-6 overflow-y-auto">
       <!-- Mobile Cart Toggle Button -->
-      <button id="mobile-cart-toggle" class="md:hidden fixed top-14 left-3 z-40 bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] w-9 h-9 sm:w-10 sm:h-10 rounded-full shadow-lg flex items-center justify-center transition-all text-lg sm:text-xl font-black" onclick="toggleMobileCart()">🛒</button>
+      <button id="mobile-cart-toggle" class="md:hidden fixed left-3 z-40 bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] w-9 h-9 sm:w-10 sm:h-10 rounded-full shadow-lg flex items-center justify-center transition-all text-lg sm:text-xl font-black" onclick="toggleMobileCart()" style="top: 72px;">🛒</button>
 
       <div class="flex gap-2 mb-6 sm:mb-8 overflow-x-auto pb-2 scrollbar-hide">
         <button class="cat-btn bg-[#800000] text-[#D4AF37] px-3 py-1.5 sm:px-4 sm:py-2 rounded-full font-bold text-[10px] sm:text-xs uppercase tracking-wider shadow-md whitespace-nowrap border-2 border-[#D4AF37] min-w-[60px] sm:min-w-[70px]" onclick="filterCategory('All')">ALL</button>
@@ -469,6 +578,102 @@
     /* Menu item card image responsive sizing */
     .menu-item-img { aspect-ratio: 16/9; }
   </style>
+
+  <!-- Edit POS Login & Details Modal -->
+  <div id="edit-details-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 z-[75]">
+    <div class="bg-white rounded-2xl sm:rounded-3xl max-w-[92vw] max-w-md w-full p-4 sm:p-6 shadow-2xl space-y-4 sm:space-y-6 max-h-[90dvh] overflow-y-auto border-t-6 sm:border-t-8 border-[#800000]">
+      <div class="flex justify-between items-center border-b pb-3 sm:pb-4">
+        <h3 class="text-base sm:text-2xl font-black text-[#800000] uppercase tracking-tighter">Edit POS Login &amp; Details</h3>
+        <button onclick="closeEditDetailsModal()" class="text-gray-400 hover:text-red-500 transition text-2xl leading-none min-h-[44px] min-w-[44px]">&times;</button>
+      </div>
+
+      <form id="edit-details-form" onsubmit="saveEditDetails(event)" class="space-y-3 sm:space-y-4">
+        <input type="hidden" id="edit-rest-id" value="">
+
+        <!-- Restaurant Name & Assigned ID -->
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Restaurant Name &amp; Assigned ID</label>
+          <div class="flex gap-2">
+            <input type="text" id="edit-rest-name" placeholder="Restaurant Name" required class="flex-1 border-2 border-gray-100 p-2.5 text-sm rounded-lg focus:border-[#D4AF37] outline-none transition">
+            <input type="text" id="edit-assigned-id" placeholder="Assigned ID" required class="w-32 sm:w-40 border-2 border-gray-100 p-2.5 text-sm rounded-lg bg-gray-50 focus:border-[#D4AF37] outline-none transition font-mono text-xs" readonly>
+          </div>
+          <p class="text-[10px] text-gray-500 mt-1">Assigned ID is system-generated and cannot be changed</p>
+        </div>
+
+        <!-- POS Login Username -->
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">POS Login Username</label>
+          <input type="text" id="edit-pos-username" required class="w-full border-2 border-gray-100 p-2.5 text-sm rounded-lg focus:border-[#D4AF37] outline-none transition">
+        </div>
+
+        <!-- POS Login Password (Optional) -->
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">New POS Login Password (leave blank to keep current)</label>
+          <input type="password" id="edit-pos-password" placeholder="New Password" class="w-full border-2 border-gray-100 p-2.5 text-sm rounded-lg focus:border-[#D4AF37] outline-none transition">
+        </div>
+
+        <!-- Location / Address Display Text -->
+        <div>
+          <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Location / Address (Display Text)</label>
+          <textarea id="edit-address" rows="3" placeholder="Full address/location line" class="w-full border-2 border-gray-100 p-2.5 text-sm rounded-lg focus:border-[#D4AF37] outline-none transition resize-none"></textarea>
+        </div>
+
+        <!-- Hidden Map Location Picker -->
+        <div class="border-t pt-3">
+          <button type="button" onclick="toggleMapPicker()" class="w-full bg-gray-100 hover:bg-[#F3E5AB] text-[#800000] py-2.5 rounded-xl font-black text-xs uppercase border-2 border-dashed border-gray-200 hover:border-[#D4AF37] transition flex items-center justify-center gap-2">
+            <svg id="map-toggle-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+            </svg>
+            <span id="map-toggle-text">Select from Map</span>
+            <svg class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <div id="map-picker-section" class="hidden mt-3 space-y-3 border border-gray-200 rounded-xl p-3 bg-gray-50">
+            <div class="flex items-center justify-between">
+              <h4 class="font-bold text-xs text-gray-700 uppercase">Map Location Picker</h4>
+              <button type="button" onclick="toggleMapPicker()" class="text-gray-400 hover:text-red-500 text-xl leading-none">&times;</button>
+            </div>
+
+            <!-- Location Actions -->
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="use-current-location-btn" onclick="useCurrentLocation()" class="flex-1 min-w-[140px] bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-bold text-xs uppercase transition min-h-[36px]" title="Use device GPS to set location">
+                📍 Use Current Location
+              </button>
+              <button type="button" id="fill-from-pin-btn" onclick="fillFromPin()" class="hidden flex-1 min-w-[140px] bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg font-bold text-xs uppercase transition min-h-[36px]" title="Fill address from current pin position">
+                📝 Fill from Pin
+              </button>
+              <button type="button" id="find-on-map-btn" onclick="findOnMap()" class="flex-1 min-w-[140px] bg-amber-600 hover:bg-amber-700 text-white py-2 rounded-lg font-bold text-xs uppercase transition min-h-[36px]" title="Geocode the address text and move pin">
+                🔍 Find on Map
+              </button>
+            </div>
+            <div id="map-locate-status" class="hidden text-[10px] text-gray-500 mt-1"></div>
+
+            <p class="text-[10px] text-gray-500">Click on the map to set location. Drag the pin to adjust. Coordinates auto-sync with address field.</p>
+            <div id="map-container" class="h-64 w-full rounded-lg bg-gray-200 relative overflow-hidden">
+              <div id="map" class="h-full w-full"></div>
+              <div id="map-marker" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full transform pointer-events-none z-10" style="width: 30px; height: 30px;">
+                <svg viewBox="0 0 24 24" class="w-6 h-6 text-red-500 drop-shadow-lg" fill="currentColor">
+                  <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                </svg>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="map-lat" placeholder="Latitude" readonly class="border p-2 text-xs rounded bg-white font-mono text-xs">
+              <input type="text" id="map-lng" placeholder="Longitude" readonly class="border p-2 text-xs rounded bg-white font-mono text-xs">
+            </div>
+            <button type="button" onclick="applyMapLocation()" class="w-full bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] py-2.5 rounded-xl font-black uppercase tracking-widest shadow-xl text-xs transition">Apply Location</button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2 sm:gap-3 pt-2">
+          <button type="submit" class="w-full sm:flex-1 bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-black uppercase tracking-widest shadow-xl transition">Save Changes</button>
+          <button type="button" onclick="closeEditDetailsModal()" class="w-full sm:flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 py-2.5 sm:py-3 rounded-xl font-bold uppercase text-[10px] transition">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Operator Login / Registration Modal -->
   <div id="operator-auth-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 z-[80]">

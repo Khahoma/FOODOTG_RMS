@@ -185,23 +185,90 @@
       <div id="section-settings" class="flex-1 flex flex-col gap-4 overflow-y-auto hidden">
         <div class="overflow-x-auto">
           <form onsubmit="updateRestaurantDetails(event)" class="bg-gray-50 p-4 rounded-lg border space-y-3 min-w-[320px]">
-          <h3 class="text-xs font-bold text-gray-700 uppercase">Edit POS Login & Details</h3>
-          <div>
-            <label class="block text-[10px] font-bold text-gray-600 mb-1">Restaurant Name</label>
-            <input type="text" id="edit-rest-name" required class="w-full border p-2 text-xs rounded bg-white">
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-gray-600 mb-1">POS Login Username</label>
-            <input type="text" id="edit-rest-user" required class="w-full border p-2 text-xs rounded bg-white">
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-gray-600 mb-1">New Password (leave blank to keep current)</label>
-            <input type="password" id="edit-rest-pass" placeholder="New Password" class="w-full border p-2 text-xs rounded bg-white">
-          </div>
-          <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded text-xs font-semibold">
-            Save Restaurant Changes
-          </button>
-        </form>
+            <h3 class="text-xs font-bold text-gray-700 uppercase">Edit POS Login & Details</h3>
+
+            <!-- Restaurant Name & Assigned ID -->
+            <div>
+              <label class="block text-[10px] font-bold text-gray-600 mb-1">Restaurant Name &amp; Assigned ID</label>
+              <div class="flex gap-2">
+                <input type="text" id="edit-rest-name" required class="flex-1 border p-2 text-xs rounded bg-white">
+                <input type="text" id="edit-assigned-id" class="w-24 border p-2 text-xs rounded bg-gray-100 font-mono text-[10px]" readonly placeholder="Auto">
+              </div>
+              <p class="text-[10px] text-gray-500 mt-1">Assigned ID is system-generated and cannot be changed</p>
+            </div>
+
+            <!-- POS Login Username -->
+            <div>
+              <label class="block text-[10px] font-bold text-gray-600 mb-1">POS Login Username</label>
+              <input type="text" id="edit-rest-user" required class="w-full border p-2 text-xs rounded bg-white">
+            </div>
+
+            <!-- POS Login Password (Optional) -->
+            <div>
+              <label class="block text-[10px] font-bold text-gray-600 mb-1">New POS Login Password (leave blank to keep current)</label>
+              <input type="password" id="edit-rest-pass" placeholder="New Password" class="w-full border p-2 text-xs rounded bg-white">
+            </div>
+
+            <!-- Location / Address Display Text -->
+            <div>
+              <label class="block text-[10px] font-bold text-gray-600 mb-1">Location / Address (Display Text)</label>
+              <textarea id="edit-address" rows="3" placeholder="Full address/location line" class="w-full border p-2 text-xs rounded bg-white resize-none"></textarea>
+            </div>
+
+            <!-- Hidden Map Location Picker -->
+            <div class="border-t pt-3">
+              <button type="button" onclick="toggleAdminMapPicker()" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-bold text-xs uppercase border-2 border-dashed border-gray-200 hover:border-amber-500 transition flex items-center justify-center gap-2">
+                <svg id="admin-map-toggle-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+                </svg>
+                <span id="admin-map-toggle-text">Select from Map</span>
+                <svg class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              <div id="admin-map-picker-section" class="hidden mt-3 space-y-3 border border-gray-200 rounded-xl p-3 bg-gray-50">
+                <div class="flex items-center justify-between">
+                  <h4 class="font-bold text-xs text-gray-700 uppercase">Map Location Picker</h4>
+                  <button type="button" onclick="toggleAdminMapPicker()" class="text-gray-400 hover:text-red-500 text-xl leading-none">&times;</button>
+                </div>
+
+                <!-- Location Actions -->
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" id="admin-use-current-location-btn" onclick="useAdminCurrentLocation()" class="flex-1 min-w-[140px] bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-bold text-xs uppercase transition min-h-[36px]" title="Use device GPS to set location">
+                    📍 Use Current Location
+                  </button>
+                  <button type="button" id="admin-fill-from-pin-btn" onclick="adminFillFromPin()" class="hidden flex-1 min-w-[140px] bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg font-bold text-xs uppercase transition min-h-[36px]" title="Fill address from current pin position">
+                    📝 Fill from Pin
+                  </button>
+                  <button type="button" id="admin-find-on-map-btn" onclick="adminFindOnMap()" class="flex-1 min-w-[140px] bg-amber-600 hover:bg-amber-700 text-white py-2 rounded-lg font-bold text-xs uppercase transition min-h-[36px]" title="Geocode the address text and move pin">
+                    🔍 Find on Map
+                  </button>
+                </div>
+                <div id="admin-map-locate-status" class="hidden text-[10px] text-gray-500 mt-1"></div>
+
+                <p class="text-[10px] text-gray-500">Click on the map to set location. Drag the pin to adjust. Coordinates auto-sync with address field.</p>
+                <div id="admin-map-container" class="h-64 w-full rounded-lg bg-gray-200 relative overflow-hidden">
+                  <div id="admin-map" class="h-full w-full"></div>
+                  <div id="admin-map-marker" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full transform pointer-events-none z-10" style="width: 30px; height: 30px;">
+                    <svg viewBox="0 0 24 24" class="w-6 h-6 text-red-500 drop-shadow-lg" fill="currentColor">
+                      <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                    </svg>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input type="text" id="admin-map-lat" placeholder="Latitude" readonly class="border p-2 text-xs rounded bg-white font-mono text-xs">
+                  <input type="text" id="admin-map-lng" placeholder="Longitude" readonly class="border p-2 text-xs rounded bg-white font-mono text-xs">
+                </div>
+                <button type="button" onclick="applyAdminMapLocation()" class="w-full bg-slate-900 hover:bg-slate-800 text-white py-2.5 rounded-xl font-bold uppercase tracking-widest text-xs transition">Apply Location</button>
+              </div>
+            </div>
+
+            <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded text-xs font-semibold">
+              Save Restaurant Changes
+            </button>
+          </form>
+        </div>
       </div>
 
     </div>
@@ -273,15 +340,20 @@
         const div = document.createElement('div');
         div.className = `p-3 rounded-lg border flex justify-between items-center cursor-pointer transition ${selectedRestaurantId === r.id ? 'bg-amber-50 border-amber-500 shadow-sm' : 'bg-white hover:bg-gray-50'}`;
         const isOnline = r.is_online === 1 || r.is_online === undefined;
+        let displayName = r.restaurant_name || 'Unknown';
+        if (r.assigned_id) {
+          displayName += ` [${r.assigned_id}]`;
+        }
         div.innerHTML = `
           <div onclick="selectRestaurant(${r.id}, '${r.restaurant_name}', '${r.username}')" class="flex-1">
-            <div class="flex items-center gap-2">
-              <h4 class="font-bold text-xs text-gray-800">${r.restaurant_name}</h4>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h4 class="font-bold text-xs text-gray-800">${displayName}</h4>
               <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${isOnline ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
                 ${isOnline ? 'ONLINE' : 'OFFLINE'}
               </span>
             </div>
             <p class="text-[10px] text-gray-500">User: ${r.username}</p>
+            ${r.address ? `<p class="text-[9px] text-gray-400 truncate">${r.address}</p>` : ''}
           </div>
           <button onclick="deleteRestaurant(event, ${r.id})" class="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded text-[10px] font-bold">Delete</button>
         `;
@@ -344,9 +416,34 @@
       document.getElementById('edit-rest-user').value = username;
       document.getElementById('edit-rest-pass').value = '';
 
+      // Load restaurant details (assigned_id, address, lat, lng)
+      loadRestaurantDetails(id);
+
+      // Setup address lock tracking after form loads
+      setTimeout(setupAdminAddressLock, 100);
+
       loadRestaurants();
       if (currentAdminTab === 'menu') loadAdminRestaurantMenu(id);
       else if (currentAdminTab === 'sales') loadAdminRestaurantSales(id);
+    }
+
+    async function loadRestaurantDetails(restId) {
+      try {
+        const res = await fetch(`/admin/api/restaurant/${restId}/details`, {
+          headers: { 'Authorization': `Bearer ${adminToken}` }
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          document.getElementById('edit-assigned-id').value = data.assigned_id || '';
+          document.getElementById('edit-address').value = data.address || '';
+          if (data.lat && data.lng) {
+            document.getElementById('admin-map-lat').value = data.lat;
+            document.getElementById('admin-map-lng').value = data.lng;
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load restaurant details:', err);
+      }
     }
 
     function switchAdminTab(tab) {
@@ -562,9 +659,17 @@
       const restaurant_name = document.getElementById('edit-rest-name').value;
       const username = document.getElementById('edit-rest-user').value;
       const password = document.getElementById('edit-rest-pass').value;
+      const address = document.getElementById('edit-address').value;
+      const assigned_id = document.getElementById('edit-assigned-id').value;
+      const lat = document.getElementById('admin-map-lat').value ? parseFloat(document.getElementById('admin-map-lat').value) : null;
+      const lng = document.getElementById('admin-map-lng').value ? parseFloat(document.getElementById('admin-map-lng').value) : null;
 
       const payload = { restaurant_name, username };
       if (password) payload.password = password;
+      if (address) payload.address = address;
+      if (lat !== null) payload.lat = lat;
+      if (lng !== null) payload.lng = lng;
+      if (assigned_id) payload.assigned_id = assigned_id;
 
       const res = await fetch(`/admin/api/restaurants/${selectedRestaurantId}`, {
         method: 'PUT',
@@ -572,7 +677,7 @@
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${adminToken}`
         },
-        body: JSON.stringify({ restaurant_name, username, password })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (res.ok && data.success) {
@@ -633,6 +738,299 @@
         headers: { 'Authorization': `Bearer ${adminToken}` }
       });
       loadAdminOperators(selectedRestaurantId);
+    }
+
+    // --- Shared Geocoding Utilities ---
+    const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org';
+
+    async function reverseGeocode(lat, lng) {
+      try {
+        const res = await fetch(`${NOMINATIM_BASE}/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+        const data = await res.json();
+        if (data.display_name) return data.display_name;
+      } catch (err) {
+        console.warn('Reverse geocoding failed:', err);
+      }
+      return null;
+    }
+
+    async function forwardGeocode(query) {
+      try {
+        const res = await fetch(`${NOMINATIM_BASE}/search?format=json&q=${encodeURIComponent(query)}&limit=1&addressdetails=1`);
+        const data = await res.json();
+        if (data.length > 0) {
+          return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), display_name: data[0].display_name };
+        }
+      } catch (err) {
+        console.warn('Forward geocoding failed:', err);
+      }
+      return null;
+    }
+
+    // --- Admin Map Picker Functions ---
+    let adminMapInstance = null;
+    let adminMapMarker = null;
+    let adminMapAddressLocked = false;
+    let adminMapAutoLocateAttempted = false;
+
+    function toggleAdminMapPicker() {
+      const section = document.getElementById('admin-map-picker-section');
+      const icon = document.getElementById('admin-map-toggle-icon');
+      const text = document.getElementById('admin-map-toggle-text');
+
+      if (section.classList.contains('hidden')) {
+        section.classList.remove('hidden');
+        icon.style.transform = 'rotate(180deg)';
+        text.textContent = 'Hide Map';
+        // Initialize map after it becomes visible
+        setTimeout(() => {
+          initAdminMap();
+          // Try auto-locate on first open
+          if (!adminMapAutoLocateAttempted) {
+            adminMapAutoLocateAttempted = true;
+            attemptAdminAutoLocate();
+          }
+        }, 100);
+      } else {
+        closeAdminMapPicker();
+      }
+    }
+
+    function closeAdminMapPicker() {
+      const section = document.getElementById('admin-map-picker-section');
+      const icon = document.getElementById('admin-map-toggle-icon');
+      const text = document.getElementById('admin-map-toggle-text');
+
+      section.classList.add('hidden');
+      icon.style.transform = 'rotate(0deg)';
+      text.textContent = 'Select from Map';
+    }
+
+    function initAdminMap() {
+      if (adminMapInstance) {
+        setTimeout(() => adminMapInstance.invalidateSize(), 50);
+        return;
+      }
+
+      if (typeof L === 'undefined') {
+        const leafletCss = document.createElement('link');
+        leafletCss.rel = 'stylesheet';
+        leafletCss.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        leafletCss.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+        leafletCss.crossOrigin = '';
+        document.head.appendChild(leafletCss);
+
+        const leafletJs = document.createElement('script');
+        leafletJs.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        leafletJs.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+        leafletJs.crossOrigin = '';
+        leafletJs.onload = initAdminMapInternal;
+        document.head.appendChild(leafletJs);
+      } else {
+        initAdminMapInternal();
+      }
+    }
+
+    function initAdminMapInternal() {
+      const mapContainer = document.getElementById('admin-map');
+      if (!mapContainer || adminMapInstance) return;
+
+      const initialLat = document.getElementById('admin-map-lat').value ? parseFloat(document.getElementById('admin-map-lat').value) : 20.5937;
+      const initialLng = document.getElementById('admin-map-lng').value ? parseFloat(document.getElementById('admin-map-lng').value) : 78.9629;
+
+      adminMapInstance = L.map('admin-map', {
+        center: [initialLat, initialLng],
+        zoom: 13,
+        zoomControl: true
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19
+      }).addTo(adminMapInstance);
+
+      adminMapMarker = L.marker([initialLat, initialLng], { draggable: true }).addTo(adminMapInstance);
+
+      adminMapMarker.on('dragend', function(e) {
+        const pos = e.target.getLatLng();
+        document.getElementById('admin-map-lat').value = pos.lat.toFixed(6);
+        document.getElementById('admin-map-lng').value = pos.lng.toFixed(6);
+        if (!adminMapAddressLocked) {
+          reverseGeocode(pos.lat, pos.lng).then(address => {
+            if (address && !adminMapAddressLocked) {
+              document.getElementById('edit-address').value = address;
+            }
+          });
+        }
+      });
+
+      adminMapInstance.on('click', function(e) {
+        adminMapMarker.setLatLng(e.latlng);
+        document.getElementById('admin-map-lat').value = e.latlng.lat.toFixed(6);
+        document.getElementById('admin-map-lng').value = e.latlng.lng.toFixed(6);
+        if (!adminMapAddressLocked) {
+          reverseGeocode(e.latlng.lat, e.latlng.lng).then(address => {
+            if (address && !adminMapAddressLocked) {
+              document.getElementById('edit-address').value = address;
+            }
+          });
+        }
+      });
+
+      setTimeout(() => {
+        adminMapInstance.invalidateSize();
+      }, 100);
+    }
+
+    function setupAdminAddressLock() {
+      const addressInput = document.getElementById('edit-address');
+      if (addressInput) {
+        addressInput.addEventListener('input', function() {
+          adminMapAddressLocked = this.value.trim().length > 0;
+          updateAdminFillFromPinButton();
+        });
+      }
+    }
+
+    function updateAdminFillFromPinButton() {
+      const btn = document.getElementById('admin-fill-from-pin-btn');
+      const lat = document.getElementById('admin-map-lat').value;
+      const lng = document.getElementById('admin-map-lng').value;
+      if (btn && lat && lng) {
+        btn.classList.remove('hidden');
+      } else if (btn) {
+        btn.classList.add('hidden');
+      }
+    }
+
+    async function attemptAdminAutoLocate() {
+      const statusEl = document.getElementById('admin-map-locate-status');
+      const btn = document.getElementById('admin-use-current-location-btn');
+
+      if (!navigator.geolocation) {
+        showAdminLocateStatus('Geolocation not supported', 'error');
+        return;
+      }
+
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        showAdminLocateStatus('HTTPS required for location access', 'warning');
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      showAdminLocateStatus('Locating...', 'loading');
+
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          applyAdminCurrentLocation(lat, lng);
+          if (btn) btn.disabled = false;
+        },
+        async (error) => {
+          let msg = 'Location access denied';
+          if (error.code === error.TIMEOUT) msg = 'Location request timed out';
+          else if (error.code === error.PERMISSION_DENIED) msg = 'Permission denied — using fallback';
+          showAdminLocateStatus(msg, 'error');
+          setTimeout(() => applyAdminCurrentLocation(12.9716, 77.5946), 1500);
+          if (btn) btn.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    function showAdminLocateStatus(message, type) {
+      const statusEl = document.getElementById('admin-map-locate-status');
+      if (!statusEl) return;
+
+      const colors = {
+        loading: 'text-blue-600',
+        error: 'text-red-600',
+        warning: 'text-amber-600',
+        success: 'text-green-600'
+      };
+
+      statusEl.textContent = message;
+      statusEl.className = `text-[10px] ${colors[type] || 'text-gray-500'} mt-1`;
+      statusEl.classList.remove('hidden');
+    }
+
+    async function applyAdminCurrentLocation(lat, lng) {
+      if (adminMapInstance && adminMapMarker) {
+        adminMapInstance.setView([lat, lng], 16);
+        adminMapMarker.setLatLng([lat, lng]);
+      }
+
+      document.getElementById('admin-map-lat').value = lat.toFixed(6);
+      document.getElementById('admin-map-lng').value = lng.toFixed(6);
+
+      showAdminLocateStatus('Location found!', 'success');
+      updateAdminFillFromPinButton();
+
+      if (!adminMapAddressLocked) {
+        const address = await reverseGeocode(lat, lng);
+        if (address && !adminMapAddressLocked) {
+          document.getElementById('edit-address').value = address;
+        }
+      }
+    }
+
+    async function useAdminCurrentLocation() {
+      attemptAdminAutoLocate();
+    }
+
+    async function adminFillFromPin() {
+      const lat = document.getElementById('admin-map-lat').value;
+      const lng = document.getElementById('admin-map-lng').value;
+
+      if (!lat || !lng) {
+        alert('No pin location set yet');
+        return;
+      }
+
+      const address = await reverseGeocode(parseFloat(lat), parseFloat(lng));
+      if (address) {
+        document.getElementById('edit-address').value = address;
+        adminMapAddressLocked = false;
+        updateAdminFillFromPinButton();
+      } else {
+        alert('Could not fetch address for this location');
+      }
+    }
+
+    async function adminFindOnMap() {
+      const address = document.getElementById('edit-address').value.trim();
+      if (!address) {
+        alert('Enter an address first');
+        return;
+      }
+
+      const btn = document.getElementById('admin-find-on-map-btn');
+      if (btn) btn.disabled = true;
+
+      const result = await forwardGeocode(address);
+      if (result) {
+        applyAdminCurrentLocation(result.lat, result.lng);
+        document.getElementById('edit-address').value = result.display_name;
+        adminMapAddressLocked = false;
+      } else {
+        alert('Address not found');
+      }
+
+      if (btn) btn.disabled = false;
+    }
+
+    function applyAdminMapLocation() {
+      const lat = document.getElementById('admin-map-lat').value;
+      const lng = document.getElementById('admin-map-lng').value;
+
+      if (!lat || !lng) {
+        alert('Please select a location on the map first');
+        return;
+      }
+
+      closeAdminMapPicker();
+      alert(`Location set: ${lat}, ${lng}`);
     }
   </script>
 </body>

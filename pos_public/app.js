@@ -35,6 +35,10 @@ document.addEventListener('DOMContentLoaded', function() {
       applyFilters();
     });
   }
+
+  // Position mobile cart toggle initially and on resize
+  updateMobileCartPosition();
+  window.addEventListener('resize', updateMobileCartPosition);
 });
 
 function applyRolePermissions() {
@@ -216,7 +220,11 @@ async function loadRestaurantsList() {
         const opt = document.createElement('option');
         opt.value = r.id;
         const isOnline = r.is_online === 1 || r.is_online === true || r.is_online === '1' || r.is_online === 'true' || r.is_online === undefined;
-        opt.textContent = `${r.restaurant_name} (${isOnline ? 'ONLINE' : 'OFFLINE'})`;
+        let displayName = r.restaurant_name || 'Unknown';
+        if (r.assigned_id) {
+          displayName += ` [${r.assigned_id}]`;
+        }
+        opt.textContent = `${displayName} (${isOnline ? 'ONLINE' : 'OFFLINE'})`;
         // Allow selecting all restaurants including offline ones
         select.appendChild(opt);
       });
@@ -258,13 +266,13 @@ function checkAuthAndLoad() {
           .then(infoRes => infoRes.json())
           .then(infoData => {
             if (infoData.success) {
-              document.getElementById('restaurant-name').textContent = infoData.restaurant_name || restaurantName || 'FoodOTG';
+              updateRestaurantHeader(infoData.restaurant_name, infoData.assigned_id, infoData.address);
             } else {
-              document.getElementById('restaurant-name').textContent = restaurantName || 'FoodOTG';
+              updateRestaurantHeader(restaurantName, null, null);
             }
           })
           .catch(() => {
-            document.getElementById('restaurant-name').textContent = restaurantName || 'FoodOTG';
+            updateRestaurantHeader(restaurantName, null, null);
           });
         return null;
       }
@@ -274,7 +282,13 @@ function checkAuthAndLoad() {
       if (!data) return;
       menuData = data.menu || [];
       restaurantName = data.restaurant || restaurantName || 'FoodOTG';
-      document.getElementById('restaurant-name').textContent = restaurantName || 'FoodOTG';
+
+      // Update header with name, assigned_id, and address
+      updateRestaurantHeader(
+        data.restaurant || restaurantName,
+        data.assigned_id || null,
+        data.address || null
+      );
 
       if (data.logo_url) {
         currentLogoUrl = data.logo_url;
@@ -289,6 +303,46 @@ function checkAuthAndLoad() {
 
       renderMenu(menuData);
     });
+}
+
+function updateRestaurantHeader(name, assignedId, address) {
+  const nameEl = document.getElementById('restaurant-name');
+  const addressEl = document.getElementById('restaurant-address');
+  if (!nameEl) return;
+
+  // Line 1: Restaurant Name [Assigned_ID]
+  let line1 = name || 'FoodOTG';
+  if (assignedId) {
+    line1 += ` [${assignedId}]`;
+  }
+  nameEl.textContent = line1;
+
+  // Line 2: Address (if available) — separate element
+  if (address && addressEl) {
+    addressEl.textContent = address;
+    addressEl.classList.remove('hidden');
+  } else if (addressEl) {
+    addressEl.textContent = '';
+    addressEl.classList.add('hidden');
+  }
+
+  // Reposition mobile cart toggle to clear category pills
+  // Call after DOM updates so header height is correct
+  requestAnimationFrame(updateMobileCartPosition);
+}
+
+function updateMobileCartPosition() {
+  const header = document.getElementById('pos-header');
+  const cartToggle = document.getElementById('mobile-cart-toggle');
+  if (!header || !cartToggle) return;
+
+  // Get the actual header height including any wrapped text
+  const headerRect = header.getBoundingClientRect();
+  const headerBottom = headerRect.bottom;
+
+  // Position cart toggle just below header with a small gap
+  // Using fixed positioning relative to viewport
+  cartToggle.style.top = `${headerBottom + 8}px`;
 }
 
 function updateOnlineToggle(isOnline) {
@@ -1115,47 +1169,407 @@ function updateMobileTotals(subtotal, tax) {
 
 function loadMenu() { checkAuthAndLoad(); }
 
-function toggleMobileCart() {
-  const overlay = document.getElementById('mobile-cart-overlay');
-  if (overlay) overlay.classList.remove('hidden');
+// --- Edit POS Login & Details Modal ---
+function openEditDetailsModal() {
+  document.getElementById('edit-details-modal').classList.remove('hidden');
+  loadEditDetails();
+  closeMapPicker();
+  // Setup address lock tracking after form loads
+  setTimeout(setupAddressLock, 100);
 }
 
-function closeMobileCart() {
-  const overlay = document.getElementById('mobile-cart-overlay');
-  if (overlay) overlay.classList.add('hidden');
+function closeEditDetailsModal() {
+  document.getElementById('edit-details-modal').classList.add('hidden');
+  document.getElementById('edit-details-form').reset();
+  mapAddressLocked = false;
+  mapAutoLocateAttempted = false;
 }
 
-function openMobileCheckout() {
-  const total = document.getElementById('mobile-total').innerText.replace('₹', '');
-  document.getElementById('modal-total').innerText = '₹' + total;
-  document.getElementById('checkout-modal').classList.remove('hidden');
-  closeMobileCart();
-}
-
-function mobileToggleStatus(status) {
-  if (status === 'online') {
-    document.getElementById('mobile-online-toggle').checked = true;
-    document.getElementById('mobile-online-status').textContent = 'ONLINE';
-    document.getElementById('mobile-online-status').className = 'text-xs font-bold uppercase text-[#F3E5AB]';
-  } else {
-    document.getElementById('mobile-online-toggle').checked = false;
-    document.getElementById('mobile-online-status').textContent = 'OFFLINE';
-    document.getElementById('mobile-online-status').className = 'text-xs font-bold uppercase text-red-400';
-  }
-}
-
-function mobileToggleRestaurantStatus() {
-  const toggle = document.getElementById('mobile-online-toggle');
-  const newStatus = !toggle.checked;
-  toggleRestaurantStatus(newStatus);
-  mobileToggleStatus(newStatus);
-}
-
-async function mobileLogout() {
+async function loadEditDetails() {
   try {
-    const res = await fetch('/pos/api/logout', { method: 'POST' });
-    window.location.href = '/';
-  } catch (e) {
-    window.location.href = '/';
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+    const res = await fetch('/pos/api/restaurant/details', { headers });
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      alert(data.error || 'Failed to load restaurant details');
+      return;
+    }
+
+    document.getElementById('edit-rest-id').value = data.id;
+    document.getElementById('edit-rest-name').value = data.restaurant_name || '';
+    document.getElementById('edit-assigned-id').value = data.assigned_id || '';
+    document.getElementById('edit-pos-username').value = data.username || '';
+    document.getElementById('edit-address').value = data.address || '';
+
+    if (data.lat && data.lng) {
+      document.getElementById('map-lat').value = data.lat;
+      document.getElementById('map-lng').value = data.lng;
+    }
+  } catch (err) {
+    console.error('Error loading edit details:', err);
+    alert('Network error loading details');
   }
+}
+
+async function saveEditDetails(e) {
+  e.preventDefault();
+
+  const restaurant_name = document.getElementById('edit-rest-name').value.trim();
+  const username = document.getElementById('edit-pos-username').value.trim();
+  const password = document.getElementById('edit-pos-password').value;
+  const address = document.getElementById('edit-address').value.trim();
+  const lat = document.getElementById('map-lat').value ? parseFloat(document.getElementById('map-lat').value) : null;
+  const lng = document.getElementById('map-lng').value ? parseFloat(document.getElementById('map-lng').value) : null;
+  const assigned_id = document.getElementById('edit-assigned-id').value.trim();
+
+  if (!restaurant_name || !username) {
+    alert('Restaurant name and username are required');
+    return;
+  }
+
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+    const payload = { restaurant_name, username };
+    if (password) payload.password = password;
+    if (address) payload.address = address;
+    if (lat !== null) payload.lat = lat;
+    if (lng !== null) payload.lng = lng;
+    if (assigned_id) payload.assigned_id = assigned_id;
+
+    const res = await fetch('/pos/api/restaurant/details', {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+
+    if (res.ok && data.success) {
+      alert('Restaurant details updated successfully!');
+      closeEditDetailsModal();
+      // Reload restaurant name in header
+      checkAuthAndLoad();
+    } else {
+      alert(data.error || 'Failed to update details');
+    }
+  } catch (err) {
+    console.error('Error saving edit details:', err);
+    alert('Network error saving details');
+  }
+}
+
+// --- Shared Geocoding Utilities ---
+const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org';
+
+async function reverseGeocode(lat, lng) {
+  try {
+    const res = await fetch(`${NOMINATIM_BASE}/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+    const data = await res.json();
+    if (data.display_name) return data.display_name;
+  } catch (err) {
+    console.warn('Reverse geocoding failed:', err);
+  }
+  return null;
+}
+
+async function forwardGeocode(query) {
+  try {
+    const res = await fetch(`${NOMINATIM_BASE}/search?format=json&q=${encodeURIComponent(query)}&limit=1&addressdetails=1`);
+    const data = await res.json();
+    if (data.length > 0) {
+      return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), display_name: data[0].display_name };
+    }
+  } catch (err) {
+    console.warn('Forward geocoding failed:', err);
+  }
+  return null;
+}
+
+// --- POS Map Picker Functions ---
+let mapInstance = null;
+let mapMarker = null;
+let mapAddressLocked = false; // true when user manually edits address
+let mapAutoLocateAttempted = false;
+
+function toggleMapPicker() {
+  const section = document.getElementById('map-picker-section');
+  const icon = document.getElementById('map-toggle-icon');
+  const text = document.getElementById('map-toggle-text');
+
+  if (section.classList.contains('hidden')) {
+    section.classList.remove('hidden');
+    icon.style.transform = 'rotate(180deg)';
+    text.textContent = 'Hide Map';
+    // Initialize map after it becomes visible
+    setTimeout(() => {
+      initMap();
+      // Try auto-locate on first open
+      if (!mapAutoLocateAttempted) {
+        mapAutoLocateAttempted = true;
+        attemptAutoLocate();
+      }
+    }, 100);
+  } else {
+    closeMapPicker();
+  }
+}
+
+function closeMapPicker() {
+  const section = document.getElementById('map-picker-section');
+  const icon = document.getElementById('map-toggle-icon');
+  const text = document.getElementById('map-toggle-text');
+
+  section.classList.add('hidden');
+  icon.style.transform = 'rotate(0deg)';
+  text.textContent = 'Select from Map';
+}
+
+function initMap() {
+  if (mapInstance) {
+    // Map already exists, just invalidate size to fix tile rendering
+    setTimeout(() => mapInstance.invalidateSize(), 50);
+    return;
+  }
+
+  // Use Leaflet (free, no API key needed)
+  if (typeof L === 'undefined') {
+    // Load Leaflet dynamically
+    const leafletCss = document.createElement('link');
+    leafletCss.rel = 'stylesheet';
+    leafletCss.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    leafletCss.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+    leafletCss.crossOrigin = '';
+    document.head.appendChild(leafletCss);
+
+    const leafletJs = document.createElement('script');
+    leafletJs.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    leafletJs.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+    leafletJs.crossOrigin = '';
+    leafletJs.onload = initMapInternal;
+    document.head.appendChild(leafletJs);
+  } else {
+    initMapInternal();
+  }
+}
+
+function initMapInternal() {
+  const mapContainer = document.getElementById('map');
+  if (!mapContainer || mapInstance) return;
+
+  // Initialize map centered on India (or restaurant location if available)
+  const initialLat = document.getElementById('map-lat').value ? parseFloat(document.getElementById('map-lat').value) : 20.5937;
+  const initialLng = document.getElementById('map-lng').value ? parseFloat(document.getElementById('map-lng').value) : 78.9629;
+
+  mapInstance = L.map('map', {
+    center: [initialLat, initialLng],
+    zoom: 13,
+    zoomControl: true
+  });
+
+  // Add OpenStreetMap tiles
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19
+  }).addTo(mapInstance);
+
+  // Add marker at center
+  mapMarker = L.marker([initialLat, initialLng], { draggable: true }).addTo(mapInstance);
+
+  // Update lat/lng inputs when marker is dragged
+  mapMarker.on('dragend', function(e) {
+    const pos = e.target.getLatLng();
+    document.getElementById('map-lat').value = pos.lat.toFixed(6);
+    document.getElementById('map-lng').value = pos.lng.toFixed(6);
+    // Auto-reverse geocode if address not locked
+    if (!mapAddressLocked) {
+      reverseGeocode(pos.lat, pos.lng).then(address => {
+        if (address && !mapAddressLocked) {
+          document.getElementById('edit-address').value = address;
+        }
+      });
+    }
+  });
+
+  // Click on map to move marker
+  mapInstance.on('click', function(e) {
+    mapMarker.setLatLng(e.latlng);
+    document.getElementById('map-lat').value = e.latlng.lat.toFixed(6);
+    document.getElementById('map-lng').value = e.latlng.lng.toFixed(6);
+    // Auto-reverse geocode if address not locked
+    if (!mapAddressLocked) {
+      reverseGeocode(e.latlng.lat, e.latlng.lng).then(address => {
+        if (address && !mapAddressLocked) {
+          document.getElementById('edit-address').value = address;
+        }
+      });
+    }
+  });
+
+  // Fit map to container after a moment
+  setTimeout(() => {
+    mapInstance.invalidateSize();
+  }, 100);
+}
+
+// Track manual address edits
+function setupAddressLock() {
+  const addressInput = document.getElementById('edit-address');
+  if (addressInput) {
+    addressInput.addEventListener('input', function() {
+      mapAddressLocked = this.value.trim().length > 0;
+      updateFillFromPinButton();
+    });
+  }
+}
+
+function updateFillFromPinButton() {
+  const btn = document.getElementById('fill-from-pin-btn');
+  const lat = document.getElementById('map-lat').value;
+  const lng = document.getElementById('map-lng').value;
+  if (btn && lat && lng) {
+    btn.classList.toggle('hidden', false);
+  } else if (btn) {
+    btn.classList.toggle('hidden', true);
+  }
+}
+
+async function attemptAutoLocate() {
+  const statusEl = document.getElementById('map-locate-status');
+  const btn = document.getElementById('use-current-location-btn');
+
+  if (!navigator.geolocation) {
+    showLocateStatus('Geolocation not supported', 'error');
+    return;
+  }
+
+  // Check if we're on HTTPS (required for geolocation)
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+    showLocateStatus('HTTPS required for location access', 'warning');
+    return;
+  }
+
+  if (btn) btn.disabled = true;
+  showLocateStatus('Locating...', 'loading');
+
+  navigator.geolocation.getCurrentPosition(
+    async (position) => {
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      applyCurrentLocation(lat, lng);
+      if (btn) btn.disabled = false;
+    },
+    async (error) => {
+      let msg = 'Location access denied';
+      if (error.code === error.TIMEOUT) msg = 'Location request timed out';
+      else if (error.code === error.PERMISSION_DENIED) msg = 'Permission denied — using fallback';
+      showLocateStatus(msg, 'error');
+      // Fallback to Bengaluru
+      setTimeout(() => applyCurrentLocation(12.9716, 77.5946), 1500);
+      if (btn) btn.disabled = false;
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+}
+
+function showLocateStatus(message, type) {
+  const statusEl = document.getElementById('map-locate-status');
+  if (!statusEl) return;
+
+  const colors = {
+    loading: 'text-blue-600',
+    error: 'text-red-600',
+    warning: 'text-amber-600',
+    success: 'text-green-600'
+  };
+
+  statusEl.textContent = message;
+  statusEl.className = `text-[10px] ${colors[type] || 'text-gray-500'} mt-1`;
+  statusEl.classList.remove('hidden');
+}
+
+async function applyCurrentLocation(lat, lng) {
+  // Update map
+  if (mapInstance && mapMarker) {
+    mapInstance.setView([lat, lng], 16);
+    mapMarker.setLatLng([lat, lng]);
+  }
+
+  // Update inputs
+  document.getElementById('map-lat').value = lat.toFixed(6);
+  document.getElementById('map-lng').value = lng.toFixed(6);
+
+  showLocateStatus('Location found!', 'success');
+  updateFillFromPinButton();
+
+  // Auto-reverse geocode if address not locked
+  if (!mapAddressLocked) {
+    const address = await reverseGeocode(lat, lng);
+    if (address && !mapAddressLocked) {
+      document.getElementById('edit-address').value = address;
+    }
+  }
+}
+
+async function useCurrentLocation() {
+  // Manual button click - same as auto but user-initiated
+  attemptAutoLocate();
+}
+
+async function fillFromPin() {
+  const lat = document.getElementById('map-lat').value;
+  const lng = document.getElementById('map-lng').value;
+
+  if (!lat || !lng) {
+    alert('No pin location set yet');
+    return;
+  }
+
+  const address = await reverseGeocode(parseFloat(lat), parseFloat(lng));
+  if (address) {
+    document.getElementById('edit-address').value = address;
+    mapAddressLocked = false; // Allow future auto-updates
+    updateFillFromPinButton();
+  } else {
+    alert('Could not fetch address for this location');
+  }
+}
+
+async function findOnMap() {
+  const address = document.getElementById('edit-address').value.trim();
+  if (!address) {
+    alert('Enter an address first');
+    return;
+  }
+
+  const btn = document.getElementById('find-on-map-btn');
+  if (btn) btn.disabled = true;
+
+  const result = await forwardGeocode(address);
+  if (result) {
+    applyCurrentLocation(result.lat, result.lng);
+    // User explicitly searched, so we update address with the canonical result
+    document.getElementById('edit-address').value = result.display_name;
+    mapAddressLocked = false;
+  } else {
+    alert('Address not found');
+  }
+
+  if (btn) btn.disabled = false;
+}
+
+function applyMapLocation() {
+  const lat = document.getElementById('map-lat').value;
+  const lng = document.getElementById('map-lng').value;
+
+  if (!lat || !lng) {
+    alert('Please select a location on the map first');
+    return;
+  }
+
+  closeMapPicker();
+  alert(`Location set: ${lat}, ${lng}`);
 }
