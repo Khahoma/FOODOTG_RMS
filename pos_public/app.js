@@ -21,7 +21,8 @@ document.addEventListener('DOMContentLoaded', function() {
   // ALWAYS require login - session-scoped token only
   // Do NOT restore from localStorage
   document.getElementById('operator-auth-modal').classList.remove('hidden');
-  document.getElementById('logout-btn').classList.add('hidden');
+  const logoutBtn = document.getElementById('logout-btn');
+  if (logoutBtn) logoutBtn.classList.add('hidden');
   loadRestaurantsList();
   applyRolePermissions();  // Enable/disable logo upload / name edit based on admin role
 
