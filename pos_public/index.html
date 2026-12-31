@@ -126,6 +126,13 @@
     .toggle-label.off {
       left: 30px;
     }
+
+    /* Mobile toggle switch (smaller) */
+    #online-toggle-track-mobile { width: 44px; height: 24px; }
+    #online-toggle-track-mobile .toggle-knob { width: 20px; height: 20px; }
+    #online-toggle-track-mobile.on .toggle-knob { transform: translateX(22px); }
+    #online-toggle-track-mobile .toggle-label.on { left: 10px; }
+    #online-toggle-track-mobile .toggle-label.off { left: 22px; }
   </style>
 
   <!-- Header scoped overrides keep buttons compact without breaking flex layout -->
@@ -149,7 +156,63 @@
       <h1 id="restaurant-name" class="text-sm sm:text-xl font-black tracking-tighter text-[#D4AF37] uppercase whitespace-normal break-words cursor-default select-none">Loading...</h1>
     </div>
 
-    <!-- Centered transparent pill search bar (mobile-friendly) -->
+    <!-- Right side: action buttons - responsive dropdown -->
+    <div class="flex-shrink-0">
+      <!-- Mobile: action menu dropdown (visible on mobile, hidden on md+) -->
+      <div class="md:hidden">
+        <details class="relative inline-block">
+          <summary class="bg-[#D4AF37] text-[#4A0000] rounded-full w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center font-bold shadow-sm cursor-pointer z-50" style="list-style: none;">
+            <span class="text-sm sm:text-base">☰</span>
+          </summary>
+          <div class="absolute right-0 top-12 w-48 bg-white rounded-xl shadow-xl border border-gray-200 p-2 z-50">
+            <button onclick="openUploadModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">Upload Menu</button>
+            <button onclick="openManageModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">⚙ Manage</button>
+            <button id="mobile-logout-btn" onclick="logoutFromPOS()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg hidden">Logout</button>
+            <label class="flex items-center justify-between px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg cursor-pointer">
+              <span>Status</span>
+              <div class="relative">
+                <input type="checkbox" id="online-toggle-mobile" checked onchange="toggleRestaurantStatus(this.checked)" class="sr-only">
+                <div class="toggle-switch on" id="online-toggle-track-mobile" style="width: 44px; height: 24px;">
+                  <div class="toggle-knob" style="width: 20px; height: 20px;"></div>
+                  <span class="toggle-label toggle-label-on" style="left: 10px;">ON</span>
+                  <span class="toggle-label toggle-label-off" style="left: 22px;">OFF</span>
+                </div>
+              </div>
+            </label>
+          </div>
+        </details>
+      </div>
+
+      <!-- Tablet/Desktop: action dropdown (visible on md+, compact) -->
+      <div class="hidden md:block">
+        <details class="relative inline-block">
+          <summary class="bg-[#D4AF37] text-[#4A0000] rounded-full px-2 py-1.5 sm:px-3 sm:py-2 flex items-center gap-1 text-xs sm:text-sm font-bold shadow-sm cursor-pointer z-50" style="list-style: none;">
+            <span>Menu</span>
+            <svg class="w-3 h-3 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </summary>
+          <div class="absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-xl border border-gray-200 p-2 z-50">
+            <button onclick="openUploadModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">Upload Menu</button>
+            <button onclick="openManageModal()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg">⚙ Manage Menu</button>
+            <button id="mobile-logout-btn" onclick="logoutFromPOS()" class="w-full px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg hidden">Logout</button>
+            <label class="flex items-center justify-between px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg cursor-pointer">
+              <span class="font-medium">Online/Offline</span>
+              <div class="relative">
+                <input type="checkbox" id="online-toggle" checked onchange="toggleRestaurantStatus(this.checked)" class="sr-only">
+                <div class="toggle-switch on" id="online-toggle-track" style="width: 44px; height: 24px;">
+                  <div class="toggle-knob" style="width: 20px; height: 20px;"></div>
+                  <span class="toggle-label toggle-label-on" style="left: 10px;">ON</span>
+                  <span class="toggle-label toggle-label-off" style="left: 22px;">OFF</span>
+                </div>
+              </div>
+            </label>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- Centered transparent pill search bar (mobile-friendly, full width on mobile) -->
     <div class="flex-1 flex justify-center items-center px-2 sm:px-0">
       <div class="relative w-full max-w-xs sm:max-w-sm md:max-w-md">
         <div class="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none">
@@ -162,28 +225,29 @@
       </div>
     </div>
 
-    <!-- Right side: compact action grid (hidden on mobile, visible on md+) -->
-    <div class="hidden md:flex flex-shrink-0 gap-2 sm:gap-3 items-center">
-      <!-- Row 1: Upload Menu | ONLINE/OFFLINE toggle -->
-      <button id="upload-menu-btn" onclick="openUploadModal()" class="bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm whitespace-nowrap min-w-[80px] sm:min-w-[90px] md:min-w-[100px]">
-        Upload
-      </button>
-      <div class="relative flex-shrink-0">
-        <input type="checkbox" id="online-toggle" checked onchange="toggleRestaurantStatus(this.checked)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" style="margin:0;">
-        <div class="toggle-switch on" id="online-toggle-track">
-          <div class="toggle-knob"></div>
-          <span class="toggle-label toggle-label-on">ON</span>
-          <span class="toggle-label toggle-label-off">OFF</span>
+      <!-- Tablet/Desktop: full action grid (visible on md+, hidden on mobile) -->
+      <div class="hidden md:flex flex-shrink-0 gap-2 sm:gap-3 items-center">
+        <!-- Row 1: Upload Menu | ONLINE/OFFLINE toggle -->
+        <button id="upload-menu-btn" onclick="openUploadModal()" class="bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm whitespace-nowrap min-w-[80px] sm:min-w-[90px] md:min-w-[100px]">
+          Upload
+        </button>
+        <div class="relative flex-shrink-0">
+          <input type="checkbox" id="online-toggle" checked onchange="toggleRestaurantStatus(this.checked)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" style="margin:0;">
+          <div class="toggle-switch on" id="online-toggle-track">
+            <div class="toggle-knob"></div>
+            <span class="toggle-label toggle-label-on">ON</span>
+            <span class="toggle-label toggle-label-off">OFF</span>
+          </div>
         </div>
-      </div>
 
-      <!-- Row 2: MANAGE MENU | LOGOUT -->
-      <button onclick="openManageModal()" class="bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95 px-2.5 sm:px-3 py-1 sm:py-1.5 text-[9px] sm:text-xs whitespace-nowrap min-w-[70px] sm:min-w-[80px] md:min-w-[90px]">
-        ⚙ Menu
-      </button>
-      <button id="logout-btn" onclick="logoutFromPOS()" class="bg-red-600 hover:bg-red-700 text-white rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95 hidden px-2.5 sm:px-3 py-1.5 sm:py-2 text-[9px] sm:text-xs whitespace-nowrap min-w-[60px] sm:min-w-[70px]">
-        LOGOUT
-      </button>
+        <!-- Row 2: MANAGE MENU | LOGOUT -->
+        <button onclick="openManageModal()" class="bg-[#D4AF37] hover:bg-[#B8860B] text-[#4A0000] rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95 px-2.5 sm:px-3 py-1 sm:py-1.5 text-[9px] sm:text-xs whitespace-nowrap min-w-[70px] sm:min-w-[80px] md:min-w-[90px]">
+          ⚙ Menu
+        </button>
+        <button id="logout-btn" onclick="logoutFromPOS()" class="bg-red-600 hover:bg-red-700 text-white rounded-full font-bold shadow-sm transition transform hover:scale-105 active:scale-95 hidden px-2.5 sm:px-3 py-1.5 sm:py-2 text-[9px] sm:text-xs whitespace-nowrap min-w-[60px] sm:min-w-[70px]">
+          LOGOUT
+        </button>
+      </div>
     </div>
   </header>
 

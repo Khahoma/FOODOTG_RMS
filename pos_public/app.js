@@ -41,6 +41,9 @@ function applyRolePermissions() {
   const nameElement = document.getElementById('restaurant-name');
   const cameraBadge = document.getElementById('logo-camera-badge');
 
+  // Also handle mobile logout button
+  const mobileLogoutBtn = document.getElementById('mobile-logout-btn');
+
   if (!logoContainer || !nameElement) return;
 
   if (isAuthenticated) {
@@ -53,6 +56,9 @@ function applyRolePermissions() {
     // Camera hint only while no logo is set
     if (cameraBadge) cameraBadge.classList.toggle('hidden', Boolean(currentLogoUrl));
     logoContainer.onclick = openLogoManager;
+    // Show logout button
+    if (mobileLogoutBtn) mobileLogoutBtn.classList.remove('hidden');
+    if (document.getElementById('logout-btn')) document.getElementById('logout-btn').classList.remove('hidden');
   } else {
     // Not logged in: static logo and name
     logoContainer.style.cursor = 'default';
@@ -62,6 +68,9 @@ function applyRolePermissions() {
     nameElement.style.textDecoration = 'none';
     cameraBadge?.classList.add('hidden');
     logoContainer.onclick = null;
+    // Hide logout button
+    if (mobileLogoutBtn) mobileLogoutBtn.classList.add('hidden');
+    if (document.getElementById('logout-btn')) document.getElementById('logout-btn').classList.add('hidden');
   }
 }
 
@@ -268,6 +277,10 @@ function updateOnlineToggle(isOnline) {
   const toggleSwitch = document.getElementById('online-toggle-track');
   const toggleKnob = toggleSwitch ? toggleSwitch.querySelector('.toggle-knob') : null;
 
+  // Also update mobile toggle
+  const mobileToggleSwitch = document.getElementById('online-toggle-track-mobile');
+  const mobileToggleKnob = mobileToggleSwitch ? mobileToggleSwitch.querySelector('.toggle-knob') : null;
+
   // Convert to boolean if server returns 1/0
   const isOnlineBool = !!isOnline || isOnline === 1 || isOnline === '1';
 
@@ -284,6 +297,19 @@ function updateOnlineToggle(isOnline) {
       // matching the current breakpoint (56px track = 32px, 68px track = 42px)
       const offsetPx = window.matchMedia('(min-width: 1024px)').matches ? 42 : 32;
       toggleKnob.style.transform = isOnlineBool ? 'translateX(0)' : `translateX(${offsetPx}px)`;
+    }
+  }
+
+  // Update mobile toggle switch
+  if (mobileToggleSwitch) {
+    mobileToggleSwitch.classList.toggle('on', isOnlineBool);
+    if (isOnlineBool) {
+      mobileToggleSwitch.style.backgroundColor = '#16a34a';
+    } else {
+      mobileToggleSwitch.style.backgroundColor = '#dc2626';
+    }
+    if (mobileToggleKnob) {
+      mobileToggleKnob.style.transform = isOnlineBool ? 'translateX(0)' : 'translateX(22px)';
     }
   }
 }
