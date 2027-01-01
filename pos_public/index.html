@@ -250,19 +250,16 @@
   <!-- Three-zone grid header: Left (identity), Center (search), Right (menu) -->
   <header id="pos-header" class="bg-[#800000] text-white shadow-lg border-b-4 border-[#D4AF37] px-2.5 sm:px-4 lg:px-6" style="anchor-name: --header;">
     <!-- LEFT ZONE: Restaurant Identity (Logo + Name [ID] + Address) -->
-    <div class="header-left">
-      <div class="header-left-top">
-        <div id="restaurant-logo" class="header-left-logo relative select-none" style="width: 40px; height: 40px;" title="Change logo">
-          <div id="logo-frame" class="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-[#D4AF37] bg-[#4A0000] shadow-inner flex items-center justify-center">
-            <span class="text-[#D4AF37] text-lg sm:text-xl font-bold">F</span>
-          </div>
-          <!-- Camera hint: visible only for admins while no logo is set (via updateLogoBadge) -->
-          <div id="logo-camera-badge" class="hidden absolute -bottom-0.5 -right-0.5 sm:-bottom-1 -right-1 bg-[#D4AF37] text-[#4A0000] text-[8px] sm:text-[10px] w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 border-[#800000] flex items-center justify-center" title="Add logo">📷</div>
-        </div>
-        <h1 id="restaurant-name" class="header-left-name text-sm sm:text-base font-black tracking-tighter text-[#D4AF37] uppercase">Loading...</h1>
+    <div class="header-left flex items-center justify-start min-w-0">
+      <div id="restaurant-logo" class="w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-full overflow-hidden border-2 border-[#D4AF37] flex-shrink-0 bg-gray-100 relative select-none" style="cursor: default;" title="Change logo">
+        <img id="logo-img" src="" alt="Logo" class="w-full h-full object-cover hidden">
+        <span id="logo-initial" class="w-full h-full flex items-center justify-center text-[#800000] font-black text-xl sm:text-2xl md:text-3xl">F</span>
+        <span id="logo-camera-badge" class="hidden absolute -bottom-1 -right-1 w-5 h-5 bg-[#D4AF37] text-[#4A0000] rounded-full flex items-center justify-center text-[9px] font-black" title="Add logo">📷</span>
       </div>
-      <!-- Address line (Line 2) — smaller font, wraps fully -->
-      <div id="restaurant-address" class="header-left-address text-[10px] sm:text-xs text-[#F3E5AB] font-medium uppercase tracking-wider hidden"></div>
+      <div class="ml-2 sm:ml-3 min-w-0 flex-1" id="restaurant-identity">
+        <h1 id="restaurant-name" class="font-black text-white text-xs sm:text-sm md:text-base leading-tight truncate">FoodOTG</h1>
+        <p id="restaurant-address" class="text-[#D4AF37] text-[9px] sm:text-[10px] md:text-xs font-medium leading-tight whitespace-normal break-words max-h-8 overflow-hidden"></p>
+      </div>
     </div>
 
     <!-- CENTER ZONE: Search Input — Guaranteed 40-50%+ width -->

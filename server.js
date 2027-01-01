@@ -439,12 +439,19 @@ app.post('/pos/api/upload-menu', authenticateAndRouteDb, upload.single('menuFile
 app.get('/pos/api/menu', authenticateAndRouteDb, (req, res) => {
   req.db.all('SELECT * FROM menu', [], (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
-    masterDb.get('SELECT logo_url, is_online, restaurant_name FROM restaurants WHERE db_file_path = ?', [req.dbFileName], (err2, restaurantRow) => {
+    masterDb.get('SELECT logo_url, is_online, restaurant_name, assigned_id, address FROM restaurants WHERE db_file_path = ?', [req.dbFileName], (err2, restaurantRow) => {
       if (err2 || !restaurantRow) {
         res.json({ restaurant: req.restaurantName, menu: rows, logo_url: '', is_online: true });
         return;
       }
-      res.json({ restaurant: restaurantRow.restaurant_name || req.restaurantName, menu: rows, logo_url: restaurantRow.logo_url || '', is_online: restaurantRow.is_online !== undefined ? restaurantRow.is_online : 1 });
+      res.json({
+        restaurant: restaurantRow.restaurant_name || req.restaurantName,
+        menu: rows,
+        logo_url: restaurantRow.logo_url || '',
+        is_online: restaurantRow.is_online !== undefined ? restaurantRow.is_online : 1,
+        assigned_id: restaurantRow.assigned_id || null,
+        address: restaurantRow.address || null
+      });
     });
   });
 });
