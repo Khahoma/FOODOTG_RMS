@@ -85,6 +85,15 @@ function getRestaurantDb(dbFileName) {
     const dbPath = path.join(__dirname, dbFileName);
     const db = new sqlite3.Database(dbPath);
 
+    // Helper to run ALTER TABLE and ignore "duplicate column" errors
+    function addColumnIfNotExists(table, column, ddl) {
+      db.run(`ALTER TABLE ${table} ADD COLUMN ${ddl}`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+          console.error(`Error adding column ${column} to ${table}:`, err.message);
+        }
+      });
+    }
+
     db.serialize(() => {
       db.run(`CREATE TABLE IF NOT EXISTS menu (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -113,10 +122,12 @@ function getRestaurantDb(dbFileName) {
         total REAL NOT NULL,
         payment_method TEXT NOT NULL,
         billed_by TEXT,
+        order_type TEXT DEFAULT 'dine_in',
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )`);
       db.run(`ALTER TABLE orders ADD COLUMN customer_email TEXT`, () => {});
       db.run(`ALTER TABLE orders ADD COLUMN billed_by TEXT`, () => {});
+      db.run(`ALTER TABLE orders ADD COLUMN order_type TEXT DEFAULT 'dine_in'`, () => {});
       db.run(`CREATE TABLE IF NOT EXISTS transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         order_id INTEGER,
@@ -126,6 +137,14 @@ function getRestaurantDb(dbFileName) {
         FOREIGN KEY (order_id) REFERENCES orders(id),
         FOREIGN KEY (item_id) REFERENCES menu(id)
       )`);
+
+      // Run migrations for this restaurant database (idempotent column additions)
+      // These ALTER TABLE statements will fail silently if columns already exist
+      addColumnIfNotExists('orders', 'order_type', "order_type TEXT DEFAULT 'dine_in'");
+      addColumnIfNotExists('orders', 'customer_name', 'customer_name TEXT');
+      addColumnIfNotExists('orders', 'payment_method', 'payment_method TEXT');
+      addColumnIfNotExists('orders', 'billed_by', 'billed_by TEXT');
+      db.run(`CREATE INDEX IF NOT EXISTS idx_orders_type_created ON orders(order_type, created_at DESC)`);
     });
 
     activeDatabases[dbFileName] = db;
@@ -260,29 +279,27 @@ masterDb.serialize(() => {
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   )`);
 
-  // Run database migrations for schema updates (idempotent)
-  const migrationFiles = ['001_add_order_type_to_orders.sql', '002_add_order_type_to_customer_orders.sql'];
-  // Run on each active restaurant database
-  for (const dbFile of Object.keys(activeDatabases)) {
-    const db = activeDatabases[dbFile];
-    migrationFiles.forEach(file => {
-      const sql = fs.readFileSync(path.join(__dirname, 'migrations', file), 'utf8');
-      db.exec(sql);
+  // Helper to run ALTER TABLE and ignore "duplicate column" errors
+  function addColumnMaster(table, column, ddl) {
+    masterDb.run(`ALTER TABLE ${table} ADD COLUMN ${ddl}`, (err) => {
+      if (err && !err.message.includes('duplicate column')) {
+        console.error(`Error adding column ${column} to ${table}:`, err.message);
+      }
     });
   }
-  // Run on master DB
-  migrationFiles.forEach(file => {
-    const sql = fs.readFileSync(path.join(__dirname, 'migrations', file), 'utf8');
-    masterDb.exec(sql);
-  });
+
+  // Add missing columns to customer_orders (idempotent)
+  addColumnMaster('customer_orders', 'order_type', "order_type TEXT DEFAULT 'online'");
+  addColumnMaster('customer_orders', 'payment_method', 'payment_method TEXT');
+  addColumnMaster('customer_orders', 'billed_by', 'billed_by TEXT');
+  masterDb.run(`CREATE INDEX IF NOT EXISTS idx_customer_orders_type_created ON customer_orders(order_type, created_at DESC)`);
 
   // Missing columns on restaurants (safe ALTERs)
   ['lat REAL', 'lng REAL', 'address TEXT', "status TEXT DEFAULT 'ONLINE'", 'assigned_id TEXT'].forEach((ddl) => {
     const colName = ddl.split(' ')[0];
-    masterDb.all(`PRAGMA table_info(restaurants)`, (err, cols) => {
-      if (err) return;
-      if (!cols.find((c) => c.name === colName)) {
-        masterDb.run(`ALTER TABLE restaurants ADD COLUMN ${ddl}`, () => {});
+    masterDb.run(`ALTER TABLE restaurants ADD COLUMN ${ddl}`, (err) => {
+      if (err && !err.message.includes('duplicate column')) {
+        console.error(`Error adding column ${colName} to restaurants:`, err.message);
       }
     });
   });
