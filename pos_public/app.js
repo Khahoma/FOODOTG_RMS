@@ -262,20 +262,20 @@ function renderPOSOrderList(orders) {
           ${o.order_type === 'online' ? 'bg-blue-100 text-blue-700' :
              o.order_type === 'dine_in' ? 'bg-green-100 text-green-700' :
              'bg-amber-100 text-amber-700'}">
-          ${o.order_type?.toUpperCase() || 'DINE_IN'}
+          ${escapeHtml(o.order_type?.toUpperCase() || 'DINE_IN')}
         </span>
       </div>
       <div class="text-[10px] text-gray-600 mb-1">
-        ${new Date(o.created_at).toLocaleString('en-IN', {
+        ${escapeHtml(new Date(o.created_at).toLocaleString('en-IN', {
           day: '2-digit', month: 'short', year: 'numeric',
           hour: '2-digit', minute: '2-digit'
-        })}
+        }))}
       </div>
       <div class="flex justify-between text-xs">
-        <span class="text-gray-500">${o.billed_by || '—'}</span>
+        <span class="text-gray-500">${escapeHtml(o.billed_by || '—')}</span>
         <span class="font-bold text-[#800000]">₹${(o.total || 0).toFixed(2)}</span>
       </div>
-      <div class="text-[9px] text-gray-400 mt-1">${o.payment_method || 'cash'}</div>
+      <div class="text-[9px] text-gray-400 mt-1">${escapeHtml(o.payment_method || 'cash')}</div>
     </div>
   `).join('');
 }
@@ -606,9 +606,10 @@ async function toggleRestaurantStatus(isOnline) {
 }
 
 function getDietBadge(dietType) {
-  if (dietType === 'NonVeg') {
+  const safeType = escapeHtml(dietType);
+  if (safeType === 'NonVeg') {
     return '<div class="diet-badge-container min-w-0"><span class="inline-flex items-center border border-red-600 bg-red-50 text-red-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1 whitespace-nowrap min-w-max"><span class="w-2 h-2 rounded-full bg-red-600"></span> Non-Veg</span></div>';
-  } else if (dietType === 'Sathvik') {
+  } else if (safeType === 'Sathvik') {
     return '<div class="diet-badge-container min-w-0"><span class="inline-flex items-center border border-amber-500 bg-amber-50 text-amber-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1 whitespace-nowrap min-w-max"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Sathvik</span></div>';
   }
   return '<div class="diet-badge-container min-w-0"><span class="inline-flex items-center border border-green-600 bg-green-50 text-green-700 text-[10px] font-bold px-1.5 py-0.5 rounded gap-1 whitespace-nowrap min-w-max"><span class="w-2 h-2 rounded-full bg-green-600"></span> Veg</span></div>';
@@ -1282,12 +1283,19 @@ function processOrder() {
   })
   .then(res => res.json())
   .then(data => {
+    if (!data.success) {
+      throw new Error(data.error || 'Failed to create order');
+    }
     const orderId = data.orderId;
     // Submit transactions for each cart item
+    const transactionHeaders = { 'Content-Type': 'application/json' };
+    if (authToken) {
+      transactionHeaders['Authorization'] = `Bearer ${authToken}`;
+    }
     const transactionPromises = cart.map(item =>
       fetch('/pos/api/transactions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: transactionHeaders,
         body: JSON.stringify({
           orderId,
           itemId: item.id,
@@ -1305,6 +1313,10 @@ function processOrder() {
     updateCartUI();
     closeCheckout();
     closeMobileCart();
+  })
+  .catch(err => {
+    console.error('Order processing error:', err);
+    alert('Failed to process order: ' + err.message);
   });
 }
 
