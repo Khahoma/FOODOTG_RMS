@@ -77,8 +77,6 @@ function mRun(sql, params = []) {
 }
 
 // Shared per-restaurant DB cache + schema bootstrap
-const fs = require('fs');
-const path = require('path');
 
 const activeDatabases = {};
 function getRestaurantDb(dbFileName) {
@@ -257,7 +255,10 @@ masterDb.serialize(() => {
     restaurant_id INTEGER,
     status TEXT DEFAULT 'pending',
     payment_method TEXT,
-`);
+    items TEXT,
+    delivery_address TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`);
 
   // Run database migrations for schema updates (idempotent)
   const migrationFiles = ['001_add_order_type_to_orders.sql', '002_add_order_type_to_customer_orders.sql'];
@@ -274,12 +275,6 @@ masterDb.serialize(() => {
     const sql = fs.readFileSync(path.join(__dirname, 'migrations', file), 'utf8');
     masterDb.exec(sql);
   });
-`);
-
-    items TEXT,
-    delivery_address TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  )`);
 
   // Missing columns on restaurants (safe ALTERs)
   ['lat REAL', 'lng REAL', 'address TEXT', "status TEXT DEFAULT 'ONLINE'", 'assigned_id TEXT'].forEach((ddl) => {
