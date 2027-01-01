@@ -40,6 +40,9 @@ document.addEventListener('DOMContentLoaded', function() {
   // Position mobile cart toggle initially and on resize
   updateMobileCartPosition();
   window.addEventListener('resize', updateMobileCartPosition);
+
+  // Setup dropdown close handlers (outside-click + Escape key)
+  setupDropdownCloseHandlers();
 });
 
 function applyRolePermissions() {
@@ -95,6 +98,34 @@ function clearSearch() {
   currentSearch = '';
   updateClearSearchButton();
   applyFilters();
+}
+
+// Dropdown close handlers
+function closeAllDropdowns() {
+  document.querySelectorAll('details[open]').forEach(d => d.removeAttribute('open'));
+}
+
+function setupDropdownCloseHandlers() {
+  // Outside-click to close dropdowns
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('details')) {
+      closeAllDropdowns();
+    }
+  });
+
+  // Escape key to close dropdowns
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAllDropdowns();
+    }
+  });
+}
+
+// Sales Analysis stub - Task 5 will implement full dashboard
+function openSalesAnalysis() {
+  closeAllDropdowns();
+  console.log('Opening POS Sales Analysis...');
+  // TODO: Task 5 - show POS sales dashboard modal/panel
 }
 
 async function submitOperatorLogin(e) {
