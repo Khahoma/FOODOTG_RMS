@@ -492,12 +492,32 @@ function renderMenu(items) {
       </div>
       <div class="p-2.5 sm:p-4 pt-0 flex justify-between items-center mt-1 sm:mt-2 gap-1.5">
         <span class="text-[#800000] font-black text-sm sm:text-xl tracking-tighter whitespace-nowrap">₹${item.price.toFixed(2)}</span>
-        <button onclick="addToCart(${item.id})" class="bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] text-[9px] sm:text-[10px] font-black px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg transition shadow-md uppercase tracking-widest min-h-[36px] sm:min-h-[44px] whitespace-nowrap">
-          + Add
-        </button>
+        <div class="stepper-container" data-item-id="${item.id}">
+          <button class="add-zone bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] text-[9px] sm:text-[10px] font-black px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg transition shadow-md uppercase tracking-widest min-h-[36px] sm:min-h-[44px] whitespace-nowrap w-full"
+                  onclick="addFirstItem(${item.id})" aria-label="Add ${item.name} to cart">
+            + Add
+          </button>
+        </div>
       </div>
     `;
+
+    // Make entire card clickable for first add (but not stepper or buttons)
+    card.onclick = (e) => {
+      if (!e.target.closest('.stepper-container') && !e.target.closest('button')) {
+        addFirstItem(item.id);
+      }
+    };
+    card.style.cursor = 'pointer';
+
     menuContainer.appendChild(card);
+  });
+
+  // Show steppers for items already in cart
+  items.forEach(item => {
+    const inCart = cart.find(c => c.id === item.id);
+    if (inCart) {
+      setTimeout(() => renderStepper(item.id, inCart.qty), 0);
+    }
   });
 }
 
@@ -606,12 +626,32 @@ function renderMenuWithFilters(filteredItems) {
       </div>
       <div class="p-2.5 sm:p-4 pt-0 flex justify-between items-center mt-1 sm:mt-2 gap-1.5">
         <span class="text-[#800000] font-black text-sm sm:text-xl tracking-tighter whitespace-nowrap">₹${item.price.toFixed(2)}</span>
-        <button onclick="addToCart(${item.id})" class="bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] text-[9px] sm:text-[10px] font-black px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg transition shadow-md uppercase tracking-widest min-h-[36px] sm:min-h-[44px] whitespace-nowrap">
-          + Add
-        </button>
+        <div class="stepper-container" data-item-id="${item.id}">
+          <button class="add-zone bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] text-[9px] sm:text-[10px] font-black px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg transition shadow-md uppercase tracking-widest min-h-[36px] sm:min-h-[44px] whitespace-nowrap w-full"
+                  onclick="addFirstItem(${item.id})" aria-label="Add ${item.name} to cart">
+            + Add
+          </button>
+        </div>
       </div>
     `;
+
+    // Make entire card clickable for first add (but not stepper or buttons)
+    card.onclick = (e) => {
+      if (!e.target.closest('.stepper-container') && !e.target.closest('button')) {
+        addFirstItem(item.id);
+      }
+    };
+    card.style.cursor = 'pointer';
+
     menuContainer.appendChild(card);
+  });
+
+  // Show steppers for items already in cart
+  filteredItems.forEach(item => {
+    const inCart = cart.find(c => c.id === item.id);
+    if (inCart) {
+      setTimeout(() => renderStepper(item.id, inCart.qty), 0);
+    }
   });
 }
 
@@ -620,17 +660,35 @@ function updateFilterCount() {
   // For now, this can be extended to show active filter summary
 }
 
-function addToCart(itemId) {
+// Whole-card click + stepper functions
+function addFirstItem(itemId) {
   const item = menuData.find(i => i.id === itemId);
+  if (!item) return;
   const existing = cart.find(c => c.id === itemId);
-
   if (existing) {
     existing.qty += 1;
   } else {
     cart.push({ ...item, qty: 1 });
   }
-
   updateCartUI();
+  renderStepper(itemId, existing ? existing.qty : 1);
+}
+
+function renderStepper(itemId, qty) {
+  const container = document.querySelector(`.stepper-container[data-item-id="${itemId}"]`);
+  if (!container) return;
+  container.innerHTML = `
+    <div class="inline-flex items-center gap-1 bg-white border border-gray-300 rounded-lg px-2 py-1 min-h-[44px]">
+      <button onclick="updateQuantity(${itemId}, -1)" class="w-8 h-8 text-[#800000] font-black text-lg hover:bg-gray-100 rounded min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="Decrease quantity">−</button>
+      <span class="w-10 text-center font-bold text-[#800000]">${qty}</span>
+      <button onclick="updateQuantity(${itemId}, 1)" class="w-8 h-8 text-[#800000] font-black text-lg hover:bg-gray-100 rounded min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="Increase quantity">+</button>
+    </div>
+  `;
+}
+
+function addToCart(itemId) {
+  // Kept for backward compatibility (e.g., from cart sidebar)
+  addFirstItem(itemId);
 }
 
 function updateQuantity(itemId, change) {
@@ -639,6 +697,18 @@ function updateQuantity(itemId, change) {
     existing.qty += change;
     if (existing.qty <= 0) {
       cart = cart.filter(c => c.id !== itemId);
+      // Revert to "+ Add" button
+      const container = document.querySelector(`.stepper-container[data-item-id="${itemId}"]`);
+      if (container) {
+        container.innerHTML = `
+          <button class="add-zone bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] text-[9px] sm:text-[10px] font-black px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg transition shadow-md uppercase tracking-widest min-h-[36px] sm:min-h-[44px] whitespace-nowrap w-full"
+                  onclick="addFirstItem(${itemId})" aria-label="Add item to cart">
+            + Add
+          </button>
+        `;
+      }
+    } else {
+      renderStepper(itemId, existing.qty);
     }
   }
   updateCartUI();
