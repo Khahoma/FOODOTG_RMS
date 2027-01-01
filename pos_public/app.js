@@ -1115,7 +1115,7 @@ function processOrder() {
   const total = parseFloat(totalStr);
   const paymentMethod = document.getElementById('payment-method').value;
   // Attach the logged-in operator's name so admin sees who billed, not a generic 'Admin'
-  const billedBy = currentOperatorName || 'Unknown';  // Use stored operator name
+  const billedBy = currentOperatorName || 'Admin';  // Use stored operator name
 
   const headers = { 'Content-Type': 'application/json' };
   if (authToken) {
@@ -1125,7 +1125,7 @@ function processOrder() {
   fetch('/pos/api/orders', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ total, paymentMethod, billedBy })
+    body: JSON.stringify({ total, paymentMethod, billedBy, orderType: 'dine_in' })
   })
   .then(res => res.json())
   .then(data => {

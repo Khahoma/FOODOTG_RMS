@@ -403,9 +403,9 @@ router.post('/orders', authenticateCustomer, async (req, res) => {
     const address = delivery_address || customer?.address || '';
 
     const result = await mRun(
-      `INSERT INTO customer_orders (customer_id, total, restaurant_id, status, items, delivery_address)
-       VALUES (?, ?, ?, 'pending', ?, ?)`,
-      [req.customerId, total, restaurantId || null, JSON.stringify(items), address]
+      `INSERT INTO customer_orders (customer_id, total, restaurant_id, status, items, delivery_address, order_type, payment_method, billed_by)
+       VALUES (?, ?, ?, 'pending', ?, ?, 'online', ?, ?)`,
+      [req.customerId, total, restaurantId || null, JSON.stringify(items), address, 'online', 'Customer']
     );
 
     res.json({ success: true, orderId: result.lastID });
