@@ -1076,7 +1076,7 @@ const VALID_ORDER_TYPES = ['dine_in', 'walk_in', 'online'];
 
 // --- POS API: validate order data ---
 function validateOrderData({ paymentMethod, orderType, billedBy }) {
-  if (paymentMethod && !VALID_PAYMENT_METHODS.includes(paymentMethod)) {
+  if (paymentMethod && !VALID_PAYMENT_METHODS.includes(paymentMethod.toLowerCase())) {
     return { valid: false, message: 'Invalid payment method' };
   }
   if (orderType && !VALID_ORDER_TYPES.includes(orderType)) {
