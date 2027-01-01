@@ -630,7 +630,12 @@ app.get('/pos/api/analytics', authenticateAndRouteDb, (req, res) => {
        FROM transactions t JOIN orders o ON t.order_id = o.id JOIN menu m ON t.item_id = m.id ORDER BY o.created_at DESC`,
       [],
       (err, transactions) => {
-        res.json({ success: true, orders, transactions });
+        // Calculate KPIs
+        const totalRevenue = orders.reduce((sum, o) => sum + (o.total || 0), 0);
+        const totalOrders = orders.length;
+        const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+
+        res.json({ success: true, orders, transactions, total_revenue: totalRevenue, total_orders: totalOrders, avg_order_value: avgOrderValue });
       }
     );
   });

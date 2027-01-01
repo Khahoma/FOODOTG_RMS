@@ -138,11 +138,146 @@ function setupDropdownCloseHandlers() {
   });
 }
 
-// Sales Analysis stub - Task 5 will implement full dashboard
+// Sales Analysis Dashboard
+let posRevenueChart = null;
+let posTopItemsChart = null;
+
 function openSalesAnalysis() {
   closeAllDropdowns();
-  console.log('Opening POS Sales Analysis...');
-  // TODO: Task 5 - show POS sales dashboard modal/panel
+  document.getElementById('sales-dashboard').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  loadPOSSalesAnalysis();
+}
+
+function closeSalesDashboard() {
+  document.getElementById('sales-dashboard').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+
+async function loadPOSSalesAnalysis() {
+  try {
+    const filter = document.getElementById('pos-order-type-filter').value;
+    const res = await fetch(`/pos/api/analytics?order_type=${filter}`, {
+      headers: { 'Authorization': `Bearer ${authToken}` }
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error);
+
+    renderPOSKPIs(data.orders, data.total_revenue, data.total_orders, data.avg_order_value);
+    renderPOSCharts(data.orders, data.transactions);
+    renderPOSOrderList(data.orders);
+  } catch (e) {
+    console.error('POS Sales load failed:', e);
+    alert('Failed to load sales analytics');
+  }
+}
+
+function renderPOSKPIs(orders, totalRevenue, totalOrders, avgOrder) {
+  document.getElementById('pos-sales-revenue').textContent = `₹${totalRevenue.toFixed(2)}`;
+  document.getElementById('pos-sales-orders').textContent = totalOrders;
+  document.getElementById('pos-sales-avg').textContent = `₹${avgOrder.toFixed(2)}`;
+}
+
+function renderPOSCharts(orders, transactions) {
+  // Revenue Trend — last 7 days
+  const dailyRevenue = {};
+  const today = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().split('T')[0];
+    dailyRevenue[key] = 0;
+  }
+  orders.forEach(o => {
+    const date = o.created_at?.split('T')[0];
+    if (dailyRevenue.hasOwnProperty(date)) {
+      dailyRevenue[date] += o.total || 0;
+    }
+  });
+  const labels = Object.keys(dailyRevenue).map(d => {
+    const dt = new Date(d);
+    return dt.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  });
+  const values = Object.values(dailyRevenue);
+
+  if (posRevenueChart) posRevenueChart.destroy();
+  const ctx1 = document.getElementById('posRevenueTrendChart').getContext('2d');
+  posRevenueChart = new Chart(ctx1, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Revenue (₹)',
+        data: values,
+        borderColor: '#800000',
+        backgroundColor: 'rgba(128, 0, 0, 0.1)',
+        fill: true,
+        tension: 0.3,
+        pointBackgroundColor: '#D4AF37',
+        pointBorderColor: '#800000',
+        pointRadius: 4,
+        pointHoverRadius: 6
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: v => '₹' + v } } }
+  });
+
+  // Top Items Chart
+  const itemCounts = {};
+  transactions.forEach(t => {
+    itemCounts[t.itemName] = (itemCounts[t.itemName] || 0) + t.quantity;
+  });
+  const topItems = Object.entries(itemCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+
+  if (posTopItemsChart) posTopItemsChart.destroy();
+  const ctx2 = document.getElementById('posTopItemsChart').getContext('2d');
+  posTopItemsChart = new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: topItems.map(i => i[0]),
+      datasets: [{
+        label: 'Units Sold',
+        data: topItems.map(i => i[1]),
+        backgroundColor: ['#800000', '#A02020', '#C03030', '#D4AF37', '#B8860B'],
+        borderRadius: 4
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+  });
+}
+
+function renderPOSOrderList(orders) {
+  const container = document.getElementById('pos-sales-order-list');
+  if (!orders.length) {
+    container.innerHTML = '<p class="text-xs text-gray-400 text-center py-8">No orders found</p>';
+    return;
+  }
+  container.innerHTML = orders.map(o => `
+    <div class="bg-white border border-gray-200 rounded-lg p-3 hover:shadow-md transition">
+      <div class="flex justify-between items-start mb-1">
+        <span class="font-bold text-[#800000] text-sm">Order #${o.id}</span>
+        <span class="text-[10px] font-bold px-2 py-1 rounded
+          ${o.order_type === 'online' ? 'bg-blue-100 text-blue-700' :
+             o.order_type === 'dine_in' ? 'bg-green-100 text-green-700' :
+             'bg-amber-100 text-amber-700'}">
+          ${o.order_type?.toUpperCase() || 'DINE_IN'}
+        </span>
+      </div>
+      <div class="text-[10px] text-gray-600 mb-1">
+        ${new Date(o.created_at).toLocaleString('en-IN', {
+          day: '2-digit', month: 'short', year: 'numeric',
+          hour: '2-digit', minute: '2-digit'
+        })}
+      </div>
+      <div class="flex justify-between text-xs">
+        <span class="text-gray-500">${o.billed_by || '—'}</span>
+        <span class="font-bold text-[#800000]">₹${(o.total || 0).toFixed(2)}</span>
+      </div>
+      <div class="text-[9px] text-gray-400 mt-1">${o.payment_method || 'cash'}</div>
+    </div>
+  `).join('');
 }
 
 async function submitOperatorLogin(e) {
