@@ -11,6 +11,23 @@ let isAuthenticated = false;   // Set after successful operator login
 let isAdmin = false;   // Set from backend role after operator login (true if superadmin)
 let currentOperatorName = '';  // Session-scoped operator name for billed_by field
 
+// XSS protection: inline sanitize functions for browser environment
+// Prefer safeSetText (textContent) over innerHTML to prevent XSS
+function escapeHtml(text) {
+  if (text === null || text === undefined) return '';
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function safeSetText(element, text) {
+  if (element === null || element === undefined) return;
+  element.textContent = escapeHtml(text);
+}
+
 // Search and filter state
 let currentSearch = '';
 let currentCategory = 'All';
@@ -476,7 +493,7 @@ function renderMenu(items) {
     card.innerHTML = `
       <div>
         <div class="h-32 sm:h-36 lg:h-44 w-full overflow-hidden bg-gray-50 relative">
-          <img src="${imageUrl}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-110 transition duration-500" loading="lazy">
+          <img src="${imageUrl}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover group-hover:scale-110 transition duration-500" loading="lazy">
           <div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
           <span class="absolute top-2 right-2 sm:top-3 sm:right-3 text-[8px] sm:text-[9px] bg-[#800000] text-[#D4AF37] font-black px-1.5 py-0.5 sm:px-2 sm:py-1 rounded shadow-lg uppercase tracking-tighter border border-[#D4AF37]/30">
             GST ${taxRate}%
@@ -484,17 +501,17 @@ function renderMenu(items) {
         </div>
         <div class="p-2.5 sm:p-4">
           <div class="flex flex-col sm:flex-row sm:gap-2 items-start mb-1 sm:mb-2 min-w-0">
-            <h3 class="menu-item-title font-black text-gray-800 text-xs sm:text-base lg:text-lg leading-tight uppercase tracking-tighter flex w-full sm:flex-1 min-w-0">${item.name}</h3>
+            <h3 class="menu-item-title font-black text-gray-800 text-xs sm:text-base lg:text-lg leading-tight uppercase tracking-tighter flex w-full sm:flex-1 min-w-0">${escapeHtml(item.name)}</h3>
             <div class="mt-1 sm:mt-0">${getDietBadge(item.diet_type)}</div>
           </div>
-          <p class="text-[8px] sm:text-[10px] text-[#800000] font-bold uppercase tracking-widest opacity-60 truncate">${item.category}</p>
+          <p class="text-[8px] sm:text-[10px] text-[#800000] font-bold uppercase tracking-widest opacity-60 truncate">${escapeHtml(item.category)}</p>
         </div>
       </div>
       <div class="p-2.5 sm:p-4 pt-0 flex justify-between items-center mt-1 sm:mt-2 gap-1.5">
         <span class="text-[#800000] font-black text-sm sm:text-xl tracking-tighter whitespace-nowrap">₹${item.price.toFixed(2)}</span>
         <div class="stepper-container" data-item-id="${item.id}">
           <button class="add-zone bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] text-[9px] sm:text-[10px] font-black px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg transition shadow-md uppercase tracking-widest min-h-[36px] sm:min-h-[44px] whitespace-nowrap w-full"
-                  onclick="addFirstItem(${item.id})" aria-label="Add ${item.name} to cart">
+                  onclick="addFirstItem(${item.id})" aria-label="Add ${escapeHtml(item.name)} to cart">
             + Add
           </button>
         </div>
@@ -610,7 +627,7 @@ function renderMenuWithFilters(filteredItems) {
     card.innerHTML = `
       <div>
         <div class="h-32 sm:h-36 lg:h-44 w-full overflow-hidden bg-gray-50 relative">
-          <img src="${imageUrl}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-110 transition duration-500" loading="lazy">
+          <img src="${imageUrl}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover group-hover:scale-110 transition duration-500" loading="lazy">
           <div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
           <span class="absolute top-2 right-2 sm:top-3 sm:right-3 text-[8px] sm:text-[9px] bg-[#800000] text-[#D4AF37] font-black px-1.5 py-0.5 sm:px-2 sm:py-1 rounded shadow-lg uppercase tracking-tighter border border-[#D4AF37]/30">
             GST ${taxRate}%
@@ -618,17 +635,17 @@ function renderMenuWithFilters(filteredItems) {
         </div>
         <div class="p-2.5 sm:p-4">
           <div class="flex flex-col sm:flex-row sm:gap-2 items-start mb-1 sm:mb-2 min-w-0">
-            <h3 class="menu-item-title font-black text-gray-800 text-xs sm:text-base lg:text-lg leading-tight uppercase tracking-tighter flex w-full sm:flex-1 min-w-0">${item.name}</h3>
+            <h3 class="menu-item-title font-black text-gray-800 text-xs sm:text-base lg:text-lg leading-tight uppercase tracking-tighter flex w-full sm:flex-1 min-w-0">${escapeHtml(item.name)}</h3>
             <div class="mt-1 sm:mt-0">${getDietBadge(item.diet_type)}</div>
           </div>
-          <p class="text-[8px] sm:text-[10px] text-[#800000] font-bold uppercase tracking-widest opacity-60 truncate">${item.category}</p>
+          <p class="text-[8px] sm:text-[10px] text-[#800000] font-bold uppercase tracking-widest opacity-60 truncate">${escapeHtml(item.category)}</p>
         </div>
       </div>
       <div class="p-2.5 sm:p-4 pt-0 flex justify-between items-center mt-1 sm:mt-2 gap-1.5">
         <span class="text-[#800000] font-black text-sm sm:text-xl tracking-tighter whitespace-nowrap">₹${item.price.toFixed(2)}</span>
         <div class="stepper-container" data-item-id="${item.id}">
           <button class="add-zone bg-[#800000] hover:bg-[#4A0000] text-[#D4AF37] text-[9px] sm:text-[10px] font-black px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg transition shadow-md uppercase tracking-widest min-h-[36px] sm:min-h-[44px] whitespace-nowrap w-full"
-                  onclick="addFirstItem(${item.id})" aria-label="Add ${item.name} to cart">
+                  onclick="addFirstItem(${item.id})" aria-label="Add ${escapeHtml(item.name)} to cart">
             + Add
           </button>
         </div>
@@ -752,7 +769,7 @@ function updateCartUI() {
     row.className = 'flex items-center justify-between bg-white p-3 sm:p-4 rounded-xl border-2 border-gray-50 text-xs sm:text-sm shadow-sm hover:border-[#F3E5AB] transition';
     row.innerHTML = `
       <div class="flex-1 min-w-0">
-        <div class="font-black text-gray-800 uppercase tracking-tighter whitespace-normal break-words leading-tight">${item.name}</div>
+        <div class="font-black text-gray-800 uppercase tracking-tighter whitespace-normal break-words leading-tight">${escapeHtml(item.name)}</div>
         <div class="text-[9px] sm:text-[10px] text-gray-400 font-bold uppercase tracking-tight">₹${item.price.toFixed(2)} | GST ${itemTaxRate}%</div>
       </div>
       <div class="flex items-center gap-2 sm:gap-3 bg-gray-50 p-1 rounded-lg flex-shrink-0">
@@ -794,7 +811,7 @@ function renderManageList() {
     row.className = 'flex justify-between items-center bg-gray-50 p-2 rounded text-xs border';
     row.innerHTML = `
       <div>
-        <strong>${item.name}</strong> (${item.diet_type}) - ₹${item.price.toFixed(2)}
+        <strong>${escapeHtml(item.name)}</strong> (${escapeHtml(item.diet_type)}) - ₹${item.price.toFixed(2)}
       </div>
       <button onclick='editItem(${JSON.stringify(item)})' class="bg-yellow-500 text-white px-2 py-1 rounded">Edit</button>
     `;
@@ -804,8 +821,8 @@ function renderManageList() {
 
 function editItem(item) {
   document.getElementById('edit-id').value = item.id;
-  document.getElementById('item-name').value = item.name;
-  document.getElementById('item-category').value = item.category;
+  document.getElementById('item-name').value = escapeHtml(item.name);
+  document.getElementById('item-category').value = escapeHtml(item.category);
   document.getElementById('item-diet').value = item.diet_type || 'Veg';
   document.getElementById('item-price').value = item.price;
   document.getElementById('item-tax').value = item.tax_rate || 5;
@@ -814,21 +831,22 @@ function editItem(item) {
 
 function clearForm() {
   document.getElementById('edit-id').value = '';
-  document.getElementById('item-form').reset();
-  document.getElementById('item-diet').value = 'Veg';
+  if (document.getElementById('item-name')) document.getElementById('item-name').value = '';
+  if (document.getElementById('item-category')) document.getElementById('item-category').value = '';
+  if (document.getElementById('item-diet')) document.getElementById('item-diet').value = 'Veg';
 }
 
 function saveItem(e) {
   e.preventDefault();
   const id = document.getElementById('edit-id').value;
-  const name = document.getElementById('item-name').value;
-  const category = document.getElementById('item-category').value;
-  const diet_type = document.getElementById('item-diet').value;
-  const price = document.getElementById('item-price').value;
-  const tax_rate = document.getElementById('item-tax').value;
-  const image_url = document.getElementById('item-image').value;
+  const name = document.getElementById('item-name')?.value || '';
+  const category = document.getElementById('item-category')?.value || '';
+  const diet_type = document.getElementById('item-diet')?.value || 'Veg';
+  const price = document.getElementById('item-price')?.value || '0';
+  const tax_rate = document.getElementById('item-tax')?.value || '5';
+  const image_url = document.getElementById('item-image')?.value || '';
 
-  const payload = { name, category, diet_type, price, tax_rate: parseFloat(tax_rate) || 5, image_url };
+  const payload = { name: escapeHtml(name), category: escapeHtml(category), diet_type, price: parseFloat(price), tax_rate: parseFloat(tax_rate) || 5, image_url };
 
   const url = id ? `/pos/api/menu/${id}` : '/pos/api/menu';
   const method = id ? 'PUT' : 'POST';
@@ -1243,7 +1261,7 @@ function updateMobileCartUI() {
     row.className = 'flex items-center justify-between bg-white p-2.5 sm:p-3 rounded-xl border-2 border-gray-50 text-xs sm:text-sm shadow-sm';
     row.innerHTML = `
       <div class="flex-1 min-w-0">
-        <div class="font-black text-gray-800 uppercase tracking-tighter text-[11px] sm:text-xs whitespace-normal break-words leading-tight">${item.name}</div>
+        <div class="font-black text-gray-800 uppercase tracking-tighter text-[11px] sm:text-xs whitespace-normal break-words leading-tight">${escapeHtml(item.name)}</div>
         <div class="text-[9px] sm:text-[10px] text-gray-400 font-bold uppercase tracking-tight">₹${item.price.toFixed(2)}</div>
       </div>
       <div class="flex items-center gap-1.5 sm:gap-2 bg-gray-50 p-1 rounded-lg flex-shrink-0">
