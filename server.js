@@ -335,7 +335,10 @@ function authenticateAndRouteDb(req, res, next) {
     req.restaurantName = decoded.restaurantName;
     req.dbFileName = decoded.dbFile;
     req.db = getRestaurantDb(decoded.dbFile);
-    req.user = { role: decoded.role || 'operator' };
+    req.user = {
+      role: decoded.role || 'operator',
+      operatorName: decoded.operatorName || null
+    };
     next();
   });
 }
@@ -578,7 +581,7 @@ app.post('/pos/api/operator-login', (req, res) => {
       if (err || !user) return res.status(401).json({ error: 'Operator not found' });
       if (user.status !== 'approved') return res.status(403).json({ error: 'Account pending admin authorization / OTP approval.' });
       const token = jwt.sign(
-        { id: restaurantId, restaurantName: row.restaurant_name, dbFile: row.db_file_path, role: user.role || 'operator' },
+        { id: restaurantId, restaurantName: row.restaurant_name, dbFile: row.db_file_path, role: user.role || 'operator', operatorName: user.name },
         JWT_SECRET,
         { expiresIn: '24h' }
       );
@@ -594,10 +597,13 @@ app.post('/pos/api/orders', authenticateAndRouteDb, (req, res) => {
   const validation = validateOrderData({ paymentMethod, orderType, billedBy });
   if (!validation.valid) return res.status(400).json({ error: validation.message });
 
+  // Use operator name from token (set during login), fallback to billedBy from client, then 'Admin'
+  const operatorName = req.user.operatorName || billedBy || 'Admin';
+
   const stmt = req.db.prepare(
     'INSERT INTO orders (customer_name, customer_phone, customer_email, total, payment_method, billed_by, order_type) VALUES (?, ?, ?, ?, ?, ?, ?)'
   );
-  stmt.run([customerName || '', customerPhone || '', customerEmail || '', total, paymentMethod || 'cash', billedBy || currentOperatorName || 'Admin', orderType || 'dine_in'], function (err) {
+  stmt.run([customerName || '', customerPhone || '', customerEmail || '', total, paymentMethod || 'cash', operatorName, orderType || 'dine_in'], function (err) {
     if (err) return res.status(500).json({ error: err.message });
     res.json({ success: true, orderId: this.lastID });
   });
